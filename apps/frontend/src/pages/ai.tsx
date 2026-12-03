@@ -19,6 +19,7 @@ import {
   Compass,
   Check,
   OctagonAlert,
+  Copy,
 } from "lucide-react";
 import { AppShell, Container, Stack, cn } from "@wazn/ui";
 import { DesktopHeader } from "../components/layout/DesktopHeader";
@@ -27,6 +28,188 @@ import { useIntelligenceSummary } from "../core/api/intelligence";
 import { useSetBudget } from "../core/api/budgets";
 import { AiApi, type ChatMessage } from "../core/api/ai";
 import { CURRENCIES } from "../constants/currencies";
+
+// ─── Markdown Renderer ───────────────────────────────────────────────────────
+
+/** Minimal markdown → JSX renderer. Handles the subset K2 typically emits. */
+function renderMarkdown(text: string): React.ReactNode[] {
+  const nodes: React.ReactNode[] = [];
+  const lines = text.split('\n');
+  let i = 0;
+
+  while (i < lines.length) {
+    const line = lines[i];
+
+    // Fenced code block
+    if (line.startsWith('```')) {
+      const codeLines: string[] = [];
+      i++;
+      while (i < lines.length && !lines[i].startsWith('```')) {
+        codeLines.push(lines[i]);
+        i++;
+      }
+      nodes.push(
+        <pre key={i} className="my-2 rounded-lg bg-slate-800 text-slate-100 text-xs p-3 overflow-x-auto font-mono leading-relaxed">
+          <code>{codeLines.join('\n')}</code>
+        </pre>
+      );
+      i++;
+      continue;
+    }
+
+    // Horizontal rule
+    if (/^(-{3,}|\*{3,}|_{3,})$/.test(line.trim())) {
+      nodes.push(<hr key={i} className="my-3 border-slate-200" />);
+      i++;
+      continue;
+    }
+
+    // Heading
+    const headingMatch = line.match(/^(#{1,3})\s+(.+)/);
+    if (headingMatch) {
+      const level = headingMatch[1].length;
+      const cls = level === 1
+        ? 'text-base font-bold text-slate-900 mt-3 mb-1'
+        : level === 2
+        ? 'text-sm font-semibold text-slate-800 mt-2.5 mb-1'
+        : 'text-sm font-medium text-slate-700 mt-2 mb-0.5';
+      nodes.push(<p key={i} className={cls}>{inlineMarkdown(headingMatch[2])}</p>);
+      i++;
+      continue;
+    }
+
+    // Unordered list item
+    if (/^[\-\*\+]\s/.test(line)) {
+      const items: string[] = [];
+      while (i < lines.length && /^[\-\*\+]\s/.test(lines[i])) {
+        items.push(lines[i].replace(/^[\-\*\+]\s/, ''));
+        i++;
+      }
+      nodes.push(
+        <ul key={i} className="my-1.5 pl-4 space-y-1 list-none">
+          {items.map((item, j) => (
+            <li key={j} className="flex gap-2 text-sm leading-relaxed">
+              <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-slate-400 shrink-0" />
+              <span>{inlineMarkdown(item)}</span>
+            </li>
+          ))}
+        </ul>
+      );
+      continue;
+    }
+
+    // Ordered list item
+    if (/^\d+\.\s/.test(line)) {
+      const items: { num: string; text: string }[] = [];
+      while (i < lines.length && /^\d+\.\s/.test(lines[i])) {
+        const m = lines[i].match(/^(\d+)\.\s(.*)/)!;
+        items.push({ num: m[1], text: m[2] });
+        i++;
+      }
+      nodes.push(
+        <ol key={i} className="my-1.5 pl-1 space-y-1 list-none">
+          {items.map((item, j) => (
+            <li key={j} className="flex gap-2 text-sm leading-relaxed">
+              <span className="font-semibold text-slate-500 w-5 shrink-0 text-right">{item.num}.</span>
+              <span>{inlineMarkdown(item.text)}</span>
+            </li>
+          ))}
+        </ol>
+      );
+      continue;
+    }
+
+    // Blank line
+    if (line.trim() === '') {
+      nodes.push(<div key={i} className="h-2" />);
+      i++;
+      continue;
+    }
+
+    // Normal paragraph
+    nodes.push(
+      <p key={i} className="text-sm leading-relaxed">{inlineMarkdown(line)}</p>
+    );
+    i++;
+  }
+
+  return nodes;
+}
+
+/** Render inline markdown: **bold**, *italic*, `code` */
+function inlineMarkdown(text: string): React.ReactNode[] {
+  const parts: React.ReactNode[] = [];
+  const re = /(`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*|__[^_]+__|_[^_]+_)/g;
+  let last = 0;
+  let m: RegExpExecArray | null;
+  let key = 0;
+
+  while ((m = re.exec(text)) !== null) {
+    if (m.index > last) parts.push(text.slice(last, m.index));
+    const token = m[0];
+    if (token.startsWith('`')) {
+      parts.push(<code key={key++} className="bg-slate-200/70 text-slate-800 rounded px-1 py-0.5 font-mono text-xs">{token.slice(1, -1)}</code>);
+    } else if (token.startsWith('**') || token.startsWith('__')) {
+      parts.push(<strong key={key++} className="font-semibold text-slate-900">{token.slice(2, -2)}</strong>);
+    } else {
+      parts.push(<em key={key++} className="italic">{token.slice(1, -1)}</em>);
+    }
+    last = m.index + token.length;
+  }
+  if (last < text.length) parts.push(text.slice(last));
+  return parts;
+}
+
+/** Chat bubble that renders AI markdown replies */
+function ChatBubble({ msg }: { msg: { role: string; content: string } }) {
+  const isUser = msg.role === 'user';
+  return (
+    <div className={cn('flex', isUser ? 'justify-end' : 'justify-start')}>
+      <div
+        className={cn(
+          'max-w-[88%] px-4 py-3 rounded-2xl',
+          isUser
+            ? 'bg-slate-900 text-white rounded-br-sm text-sm leading-relaxed'
+            : 'bg-slate-100 text-slate-800 rounded-bl-sm'
+        )}
+      >
+        {isUser
+          ? <p className="text-sm leading-relaxed whitespace-pre-wrap">{msg.content}</p>
+          : <div className="space-y-0.5">{renderMarkdown(msg.content)}</div>
+        }
+      </div>
+    </div>
+  );
+}
+
+/** Button that copies the full chat session to clipboard as plain text */
+function CopyChatButton({ messages }: { messages: { role: string; content: string }[] }) {
+  const [copied, setCopied] = useState(false);
+
+  const handleCopy = async () => {
+    const text = messages
+      .map((m) => `${m.role === 'user' ? 'You' : 'Wazn AI'}: ${m.content}`)
+      .join('\n\n');
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Fallback: silent fail
+    }
+  };
+
+  return (
+    <button
+      type="button"
+      onClick={handleCopy}
+      className="p-1.5 rounded-lg hover:bg-slate-200 text-slate-500 transition-colors"
+      title="Copy chat"
+    >
+      {copied ? <Check size={14} className="text-emerald-500" /> : <Copy size={14} />}
+    </button>
+  );
+}
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -920,7 +1103,7 @@ export default function AiPage() {
     <AppShell className="bg-slate-50 min-h-screen pb-24 selection:bg-slate-900 selection:text-white">
       <DesktopHeader />
 
-      <Container size="2xl" className="pt-4 md:pt-8 px-4 sm:px-6 lg:px-8 max-w-6xl">
+      <Container size="2xl" className="pt-safe md:pt-8 px-4 sm:px-6 lg:px-8 max-w-6xl">
         <Stack gap={8}>
 
           {/* Mobile Back Header */}
@@ -1265,17 +1448,29 @@ export default function AiPage() {
 
                   <div className="space-y-4">
                     {/* Diagnostic 1: Cash Flow */}
-                    <div className="p-3.5 rounded-xl bg-white border border-slate-200/70 shadow-2xs">
+                    <div
+                      className={cn(
+                        "p-3.5 rounded-xl shadow-2xs",
+                        isPositiveCashFlow
+                          ? "bg-emerald-50 border border-emerald-200/80"
+                          : "bg-rose-50 border border-rose-200/80"
+                      )}
+                    >
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-medium text-slate-500">
+                        <span
+                          className={cn(
+                            "text-xs font-medium",
+                            isPositiveCashFlow ? "text-emerald-700" : "text-rose-600"
+                          )}
+                        >
                           Net Cash Flow
                         </span>
                         <span
                           className={cn(
                             "text-xs font-semibold px-2 py-0.5 rounded-md",
                             isPositiveCashFlow
-                              ? "bg-emerald-50 text-emerald-700"
-                              : "bg-rose-50 text-rose-700"
+                              ? "bg-emerald-100 text-emerald-700"
+                              : "bg-rose-100 text-rose-700"
                           )}
                         >
                           {isPositiveCashFlow ? "Surplus" : "Deficit"}
@@ -1284,16 +1479,21 @@ export default function AiPage() {
                       <div
                         className={cn(
                           "text-xl font-bold tracking-tight mt-1 tabular-nums",
-                          isPositiveCashFlow ? "text-slate-900" : "text-rose-600"
+                          isPositiveCashFlow ? "text-emerald-800" : "text-rose-600"
                         )}
                       >
                         {intelLoading
-                          ? "—"
+                          ? "�"
                           : netCashFlow !== null
                           ? `${netCashFlow >= 0 ? "+" : ""}${formatAmount(netCashFlow, userCurrencySymbol)}`
-                          : "—"}
+                          : "�"}
                       </div>
-                      <div className="text-[11px] text-slate-400 mt-0.5">
+                      <div
+                        className={cn(
+                          "text-[11px] mt-0.5",
+                          isPositiveCashFlow ? "text-emerald-500" : "text-rose-400"
+                        )}
+                      >
                         Inflows: {formatAmount(income, userCurrencySymbol)} • Outflows:{" "}
                         {formatAmount(spent, userCurrencySymbol)}
                       </div>
@@ -1782,11 +1982,19 @@ export default function AiPage() {
                   <span className="text-[10px] font-semibold text-slate-400 px-1.5 py-0.5 rounded-md bg-slate-100 border border-slate-200 uppercase tracking-wide">Beta</span>
                 </div>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5">
                 {chatMessages.length > 0 && (
-                  <button type="button" onClick={() => { setChatMessages([]); setChatError(null); }} className="p-1.5 rounded-lg hover:bg-slate-200 text-slate-500 transition-colors" title="New Chat">
-                    <RotateCcw size={14} />
-                  </button>
+                  <>
+                    <CopyChatButton messages={chatMessages} />
+                    <button
+                      type="button"
+                      onClick={() => { setChatMessages([]); setChatError(null); }}
+                      className="p-1.5 rounded-lg hover:bg-slate-200 text-slate-500 transition-colors"
+                      title="New Session"
+                    >
+                      <RotateCcw size={14} />
+                    </button>
+                  </>
                 )}
                 <button type="button" onClick={() => setIsChatSidebarOpen(false)} className="p-1.5 rounded-lg hover:bg-slate-200 text-slate-500 transition-colors" title="Close AI">
                   <X size={18} />
@@ -1821,24 +2029,7 @@ export default function AiPage() {
               ) : (
                 <div className="space-y-4">
                   {chatMessages.map((msg, idx) => (
-                    <div
-                      key={idx}
-                      className={cn(
-                        "flex",
-                        msg.role === "user" ? "justify-end" : "justify-start"
-                      )}
-                    >
-                      <div
-                        className={cn(
-                          "max-w-[85%] px-4 py-2.5 rounded-2xl text-sm leading-relaxed",
-                          msg.role === "user"
-                            ? "bg-slate-900 text-white rounded-br-sm"
-                            : "bg-slate-100 text-slate-800 rounded-bl-sm"
-                        )}
-                      >
-                        <p className="whitespace-pre-wrap">{msg.content}</p>
-                      </div>
-                    </div>
+                    <ChatBubble key={idx} msg={msg} />
                   ))}
 
                   {/* Loading indicator */}

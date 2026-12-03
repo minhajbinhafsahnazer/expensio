@@ -86,7 +86,23 @@ async function apiFetch<T>(
   options: RequestInit = {},
   _isRetry = false,
 ): Promise<ApiResponse<T>> {
-  const token = tokenStore.get();
+  let token = tokenStore.get();
+  const isAuthEndpoint = endpoint.startsWith('/auth/');
+
+  // Proactive refresh: if calling a protected endpoint without an in-memory token,
+  // attempt a silent refresh first instead of sending a doomed unauthenticated request.
+  if (!token && !isAuthEndpoint) {
+    const refreshed = await getRefreshPromise();
+    if (!refreshed) {
+      tokenStore.clear();
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('wazn:session-expired'));
+      }
+      throw new ApiError(401, 'Session expired');
+    }
+    token = tokenStore.get();
+  }
+
   const headers: Record<string, string> = {
     ...((options.headers as Record<string, string>) || {}),
   };
@@ -126,8 +142,11 @@ async function apiFetch<T>(
     if (refreshed) {
       return apiFetch<T>(endpoint, options, true);
     }
-    // Refresh definitively failed (e.g. 401) — clear token and surface error to caller
+    // Refresh definitively failed (e.g. 401) — clear token, notify app, and surface error to caller
     tokenStore.clear();
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('wazn:session-expired'));
+    }
     throw new ApiError(401, 'Session expired');
   }
 

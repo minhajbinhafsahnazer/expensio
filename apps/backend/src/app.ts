@@ -22,6 +22,7 @@ import debtsRoutes from './features/debts/debts.routes.js';
 import { categoriesRoutes } from './features/categories/categories.routes.js';
 import { intelligenceRoutes } from './features/intelligence/intelligence.routes.js';
 import aiRoutes from './features/ai/ai.routes.js';
+import adminRoutes from './features/admin/admin.routes.js';
 
 export async function buildApp() {
   const app = Fastify({
@@ -257,6 +258,10 @@ export async function buildApp() {
     api.register(intelligenceRoutes,      { prefix: '/intelligence' });
     api.register(aiRoutes,                { prefix: '/ai' });
   }, { prefix: '/api/v1' });
+
+  // ─── Admin Console ──────────────────────────────────────────────────────────
+  // Separate prefix — basic-auth protected, never exposed to regular users.
+  app.register(adminRoutes, { prefix: '/api/admin' });
 
   return app;
 }

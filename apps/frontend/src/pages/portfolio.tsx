@@ -1,4 +1,4 @@
-﻿import React, { useState } from "react";
+import React, { useState } from "react";
 import { motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../core/providers/AuthContext";
@@ -458,7 +458,7 @@ export const PortfolioPage: React.FC = () => {
       <DesktopHeader />
 
       {/* Header (Mobile Only) */}
-      <header className="md:hidden sticky top-0 z-40 bg-white/90 backdrop-blur-xl border-b border-slate-200/80 pt-8 sm:pt-10">
+      <header className="md:hidden sticky top-0 z-40 bg-white/90 backdrop-blur-xl border-b border-slate-200/80 pt-safe-header">
         <Container size="md" className="h-16 flex items-center justify-between px-4">
           <button
             type="button"

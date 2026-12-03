@@ -165,3 +165,13 @@ button:active:not(:disabled), .btn:active:not(:disabled) {
   from { transform: rotate(0deg); }
   to   { transform: rotate(360deg); }
 }
+
+/* iOS Dynamic Island / Notch safe-area top spacing */
+@layer utilities {
+  .pt-safe {
+    padding-top: max(1.75rem, calc(env(safe-area-inset-top, 0px) + 1rem));
+  }
+  .pt-safe-header {
+    padding-top: max(1.5rem, calc(env(safe-area-inset-top, 0px) + 0.5rem));
+  }
+}

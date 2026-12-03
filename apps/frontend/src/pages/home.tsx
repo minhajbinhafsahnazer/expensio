@@ -1,4 +1,4 @@
-﻿import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { Trash2, ChevronDown, Keyboard, Wifi, WifiOff, RefreshCw, X, ArrowDown, TrendingUp, HelpCircle, Search, Plus, Target, PieChart, ArrowUpRight } from "lucide-react";
 import { OnboardingTour } from "../components/OnboardingTour";
@@ -666,7 +666,7 @@ export const HomePage: React.FC = () => {
       {/* Responsive Desktop Header */}
       <DesktopHeader onAddExpense={handleOpenAddExpense} />
 
-      <Container size="2xl" className="pt-4 md:pt-8 max-w-md md:max-w-3xl lg:max-w-7xl">
+      <Container size="2xl" className="pt-safe md:pt-8 max-w-md md:max-w-3xl lg:max-w-7xl">
         <Stack gap={6}>
           {/* Dashboard Header (Mobile Only) */}
           <div className="flex md:hidden items-center justify-between px-2 pb-2">

@@ -115,6 +115,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     initializeSession();
   }, []);
 
+  // ─── Listen for session expiration events from API client ───────────────────
+  useEffect(() => {
+    const handleSessionExpired = () => {
+      setState({ status: 'unauthenticated', user: null });
+    };
+    window.addEventListener('wazn:session-expired', handleSessionExpired);
+    return () => window.removeEventListener('wazn:session-expired', handleSessionExpired);
+  }, []);
+
   // ─── Login ─────────────────────────────────────────────────────────────────
   const login = useCallback(async (email: string, password: string) => {
     const { data } = await client.post<{ accessToken: string; user: User }>(

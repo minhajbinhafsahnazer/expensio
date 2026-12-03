@@ -230,7 +230,7 @@ export default function ProfilePage() {
       {/* Desktop Navigation Bar */}
       <DesktopHeader />
 
-      <Container size="2xl" className="pt-4 md:pt-8 max-w-md md:max-w-3xl lg:max-w-5xl">
+      <Container size="2xl" className="pt-safe md:pt-8 max-w-md md:max-w-3xl lg:max-w-5xl">
         <Stack gap={6}>
           {/* Header (Mobile Only) */}
           <div className="flex md:hidden items-center gap-2 px-2 pb-6">

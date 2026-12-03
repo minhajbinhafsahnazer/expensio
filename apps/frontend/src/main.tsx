@@ -26,6 +26,7 @@ import TermsPage from './pages/terms';
 import PrivacyPage from './pages/privacy';
 import { LoginPage } from './pages/auth/login';
 import { RegisterPage } from './pages/auth/register';
+import AdminPage from './pages/admin';
 
 import { ToastProvider } from './core/providers/ToastProvider';
 
@@ -41,6 +42,9 @@ const App = () => (
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/preview/loader" element={<WaznLoadingScreen />} />
         <Route path="/dev/loader" element={<WaznLoadingScreen />} />
+
+        {/* ── Admin console — self-contained Basic Auth, no session needed ──── */}
+        <Route path="/admin/*" element={<AdminPage />} />
 
         {/* ── Protected routes ───────────────────────────────────── */}
         <Route element={<ProtectedRoute />}>

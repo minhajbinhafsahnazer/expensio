@@ -113,7 +113,7 @@ export default function AnalyticsPage() {
       {/* Desktop Navigation Bar */}
       <DesktopHeader />
 
-      <Container size="2xl" className="pt-4 md:pt-8 max-w-md md:max-w-3xl lg:max-w-7xl">
+      <Container size="2xl" className="pt-safe md:pt-8 max-w-md md:max-w-3xl lg:max-w-7xl">
         <Stack gap={6}>
           {/* Header & Nudge (Mobile Only) */}
           <div className="flex md:hidden flex-col gap-3 px-2 pb-2">

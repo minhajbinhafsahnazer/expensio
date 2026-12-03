@@ -8,7 +8,7 @@ export default function PrivacyPage() {
   return (
     <AppShell className="bg-slate-50 min-h-screen selection:bg-slate-900 selection:text-white flex flex-col justify-between">
       {/* Header */}
-      <header className="w-full border-b border-slate-200/80 bg-white/80 backdrop-blur-md sticky top-0 z-40">
+      <header className="w-full border-b border-slate-200/80 bg-white/80 backdrop-blur-md sticky top-0 z-40 pt-safe-header md:pt-0">
         <Container size="md" className="py-3.5 flex items-center justify-between px-4">
           <div className="flex items-center gap-3">
             <button

@@ -1,4 +1,4 @@
-export * from './users';
+﻿export * from './users';
 export * from './expense_sessions';
 export * from './transactions';
 export * from './user_category_mappings';
@@ -7,7 +7,11 @@ export * from './financial_goals';
 export * from './refresh_tokens';
 export * from './debts';
 
-// ── Future tables (not yet implemented) ──────────────────────────────────────
+// ─ AI ──────────────────────────────────────────────────────────────────────
+export * from './ai_conversations';
+export * from './ai_messages';
+
+// ─ Future tables (not yet implemented) ─────────────────────────────────────
 export * from './user_categories';        // Custom user-defined categories
 export * from './budgets';                // Monthly/category spending limits
 // export * from './attachments';            // Receipt images, documents

@@ -56,6 +56,10 @@ const envSchema = z.object({
   // CORS allowed origin — required in production, Vite dev server in development.
   ALLOWED_ORIGIN: requiredInProd('http://localhost:5173'),
 
+  // ─── Wazn Admin Console (Basic Auth) ─────────────────────────────────────────
+  ADMIN_USERNAME: requiredInProd('wazn_admin'),
+  ADMIN_PASSWORD: requiredInProd('wazn_admin_2025!'),
+
   // ─── AI (optional — chat endpoint is disabled if key is absent) ──────────
   // Never expose this to the frontend. Backend only.
   AI_API_KEY: z.string().optional(),
