@@ -43,6 +43,8 @@ export interface ExpenseEntry {
   amount: number;
   dateGroup: "Today" | "Yesterday" | "Earlier";
   type?: "expense" | "income";
+  category?: string;
+  note?: string | null;
   spentAt?: string;
   superiorCategory?: string | null;
 }
@@ -208,8 +210,14 @@ export const HomePage: React.FC = () => {
     enabled: !!user?.id,
   });
 
+  const isSearching = searchQuery.trim().length > 0;
+  const monthsToFetch = React.useMemo(() => {
+    if (!isSearching) return expandedMonths;
+    return Array.from(new Set([...expandedMonths, ...monthlySummaries.map((s) => s.monthKey)]));
+  }, [isSearching, expandedMonths, monthlySummaries]);
+
   const transactionQueries = useQueries({
-    queries: expandedMonths.map(monthKey => ({
+    queries: monthsToFetch.map(monthKey => ({
       queryKey: ["transactions", monthKey],
       queryFn: () => TransactionsApi.getAll(monthKey),
       enabled: !!user?.id,
@@ -326,6 +334,8 @@ export const HomePage: React.FC = () => {
         dateGroup: groups[dateKey].label as any,
         type,
         spentAt: t.spentAt,
+        category: t.category,
+        note: t.note,
         superiorCategory: t.superiorCategory,
       });
       
@@ -342,7 +352,13 @@ export const HomePage: React.FC = () => {
     return groupedExpenses
       .map((group) => {
         const matching = group.expenses.filter((exp) => {
-          const matchQuery = !q || exp.title.toLowerCase().includes(q) || (exp.superiorCategory && exp.superiorCategory.toLowerCase().includes(q));
+          const matchQuery =
+            !q ||
+            exp.title.toLowerCase().includes(q) ||
+            (exp.category && exp.category.toLowerCase().includes(q)) ||
+            (exp.superiorCategory && exp.superiorCategory.toLowerCase().includes(q)) ||
+            (exp.note && exp.note.toLowerCase().includes(q)) ||
+            String(exp.amount).includes(q);
           const matchType = filterType === "all" || exp.type === filterType;
           return matchQuery && matchType;
         });
@@ -934,7 +950,7 @@ export const HomePage: React.FC = () => {
                                   setIsSearchExpanded(false);
                                 }
                               }}
-                              className="w-full min-w-0 bg-transparent text-xs text-slate-900 placeholder-slate-400 font-medium focus:outline-none"
+                              className="w-full min-w-0 !bg-transparent !border-0 focus:!ring-0 text-xs text-slate-900 placeholder-slate-400 font-medium focus:outline-none"
                             />
                             {searchQuery && (
                               <button
@@ -1007,7 +1023,6 @@ export const HomePage: React.FC = () => {
                     {monthlySummaries
                       .filter(summary => summary.monthKey !== currentMonthKey)
                       .map((summary) => {
-                        const isExpanded = expandedMonths.includes(summary.monthKey);
                         const monthDate = new Date(summary.monthKey + '-01');
                         const monthName = monthDate.toLocaleDateString("en-US", { month: "long", year: "numeric" });
                         
@@ -1016,6 +1031,9 @@ export const HomePage: React.FC = () => {
                           const groupMonthKey = `${group.date.getFullYear()}-${String(group.date.getMonth() + 1).padStart(2, '0')}`;
                           return groupMonthKey === summary.monthKey;
                         });
+
+                        if (isSearching && monthGroups.length === 0) return null;
+                        const isExpanded = isSearching || expandedMonths.includes(summary.monthKey);
 
                         return (
                           <div key={summary.monthKey} className="flex flex-col pt-2 border-t border-slate-100 mt-2 first:border-0 first:mt-0 first:pt-2">
@@ -1073,6 +1091,14 @@ export const HomePage: React.FC = () => {
                           </div>
                         );
                       })}
+
+                    {isSearching && displayedGroupedExpenses.length === 0 && (
+                      <div className="py-8 text-center text-xs text-slate-400">
+                        {isTransactionsLoading
+                          ? "Searching transactions..."
+                          : `No transactions matching "${searchQuery.trim()}"`}
+                      </div>
+                    )}
                   </Card>
                 </>
               )}
