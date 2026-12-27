@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { createPortal } from "react-dom";
 import {
   ChevronLeft,
@@ -14,8 +14,11 @@ import {
   X,
   Check,
   OctagonAlert,
+  Home,
+  Target,
+  BarChart3,
 } from "lucide-react";
-import { PageContainer, PageHeader, Stack, cn } from "@wazn/ui";
+import { PageContainer, PageHeader, Stack, BottomNav, cn } from "@wazn/ui";
 import { PageUtilityActions } from "../components/layout/PageUtilityActions";
 import { useAuth } from "../core/providers/AuthContext";
 import { useDesktopTheme } from "../core/providers/ThemeContext";
@@ -286,6 +289,7 @@ function SpendLimitModal({
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 export default function AiPage() {
+  const navigate = useNavigate();
   const { user } = useAuth();
   const { theme } = useDesktopTheme();
   const isDark = theme === "dark";
@@ -1108,6 +1112,35 @@ export default function AiPage() {
         daysRemaining={daysRemaining}
         monthKey={monthKey}
         onSaved={() => refetchIntel()}
+      />
+
+      {/* Mobile Floating Dock Navigation */}
+      <BottomNav
+        className="md:hidden"
+        activeTab="ai"
+        variant="hero"
+        items={[
+          {
+            id: "portfolio",
+            label: "Portfolio",
+            icon: <Target className="w-4 h-4 text-slate-300 stroke-[1.75]" />,
+          },
+          {
+            id: "home",
+            label: "Go Home",
+            icon: <Home className="w-5 h-5 stroke-[2.5] text-slate-950" />,
+          },
+          {
+            id: "analytics",
+            label: "Analytics",
+            icon: <BarChart3 className="w-4 h-4 text-slate-300 stroke-[1.75]" />,
+          },
+        ]}
+        onTabChange={(tabId: string) => {
+          if (tabId === "home") navigate("/");
+          else if (tabId === "portfolio") navigate("/portfolio");
+          else if (tabId === "analytics") navigate("/analytics");
+        }}
       />
     </>
   );

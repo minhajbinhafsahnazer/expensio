@@ -1,4 +1,5 @@
 import React from "react";
+import { createPortal } from "react-dom";
 import { cn } from "../utils";
 
 export interface NavTabItem {
@@ -85,11 +86,14 @@ export const BottomNav: React.FC<BottomNavProps> = ({
     },
   ];
 
+  const wrapPortal = (node: React.ReactElement) =>
+    typeof document !== "undefined" ? createPortal(node, document.body) : node;
+
   // Dark Hero Dock Variant (Matching Home Screen Floating Dock)
   if (variant === "hero" && items) {
     if (items.length === 1) {
       const centerItem = items[0];
-      return (
+      return wrapPortal(
         <div className={cn("fixed bottom-4 left-1/2 -translate-x-1/2 z-40 flex items-center justify-center", className)}>
           <button
             type="button"
@@ -106,7 +110,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
 
     if (items.length === 3) {
       const [leftItem, centerItem, rightItem] = items;
-      return (
+      return wrapPortal(
         <div
           style={{
             background: "linear-gradient(135deg, #020617 0%, #0f172a 45%, #1e1b4b 100%)",
@@ -161,7 +165,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
   }
 
   if (items) {
-    return (
+    return wrapPortal(
       <div
         className={cn(
           "fixed bottom-5 left-1/2 -translate-x-1/2 z-40 flex items-center justify-between gap-1.5 p-1.5 bg-white/95 backdrop-blur-xl border border-slate-200/80 rounded-full shadow-xl transition-all duration-200 select-none max-w-sm w-[92%]",
@@ -204,7 +208,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
     );
   }
 
-  return (
+  return wrapPortal(
     <div
       className={cn(
         "fixed bottom-5 left-1/2 -translate-x-1/2 z-40 flex items-center gap-2 p-1.5 bg-white/90 backdrop-blur-xl border border-slate-200/80 rounded-full shadow-xl transition-all duration-200 select-none max-w-sm w-[90%]",

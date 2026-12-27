@@ -1,7 +1,7 @@
 import { useState, useMemo, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { ChevronLeft, PieChart, Calendar, CheckCircle2, ChevronDown, Plus, X } from "lucide-react";
-import { PageContainer, PageHeader, ContentGrid, Card, Stack, cn } from "@wazn/ui";
+import { ChevronLeft, PieChart, Calendar, CheckCircle2, ChevronDown, Plus, X, Home, Target, Sparkles } from "lucide-react";
+import { PageContainer, PageHeader, ContentGrid, Card, Stack, BottomNav, cn } from "@wazn/ui";
 import { motion } from "framer-motion";
 import { useAnalytics } from "../core/api/analytics";
 import { useCreateCustomCategory } from "../core/api/categories";
@@ -578,6 +578,34 @@ export default function AnalyticsPage() {
       )}
       
 
+      {/* Mobile Floating Dock Navigation */}
+      <BottomNav
+        className="md:hidden"
+        activeTab="analytics"
+        variant="hero"
+        items={[
+          {
+            id: "portfolio",
+            label: "Portfolio",
+            icon: <Target className="w-4 h-4 text-slate-300 stroke-[1.75]" />,
+          },
+          {
+            id: "home",
+            label: "Go Home",
+            icon: <Home className="w-5 h-5 stroke-[2.5] text-slate-950" />,
+          },
+          {
+            id: "ai",
+            label: "AI",
+            icon: <Sparkles className="w-4 h-4 text-slate-300 stroke-[1.75]" />,
+          },
+        ]}
+        onTabChange={(tabId: string) => {
+          if (tabId === "home") navigate("/");
+          else if (tabId === "portfolio") navigate("/portfolio");
+          else if (tabId === "ai") navigate("/ai");
+        }}
+      />
     </>
   );
 }
