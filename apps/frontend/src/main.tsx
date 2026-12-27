@@ -22,6 +22,7 @@ import AiPage from './pages/ai';
 
 // Pages — public & auth
 import WelcomePage from './pages/welcome';
+import OverviewPage from './pages/overview';
 import TermsPage from './pages/terms';
 import PrivacyPage from './pages/privacy';
 import { LoginPage } from './pages/auth/login';
@@ -37,6 +38,7 @@ const App = () => (
       <Routes>
         {/* ── Public auth & legal routes ─────────────────────────── */}
         <Route path="/welcome"  element={<WelcomePage />} />
+        <Route path="/overview" element={<OverviewPage />} />
         <Route path="/terms"    element={<TermsPage />} />
         <Route path="/privacy"  element={<PrivacyPage />} />
         <Route path="/login"    element={<LoginPage />} />

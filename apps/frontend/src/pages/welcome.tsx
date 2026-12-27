@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowRight, Sparkles, TrendingDown } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Sparkles, TrendingDown } from "lucide-react";
 
 interface SpendPoint {
   label: string;
@@ -63,9 +63,8 @@ export default function WelcomePage() {
 
         {/* Headline + Compact Spend Card */}
         <div
-          className={`relative z-10 flex flex-col gap-5 my-auto max-w-lg transition-opacity duration-500 delay-100 ${
-            mounted ? "opacity-100" : "opacity-0"
-          }`}
+          className={`relative z-10 flex flex-col gap-5 my-auto max-w-lg transition-opacity duration-500 delay-100 ${mounted ? "opacity-100" : "opacity-0"
+            }`}
         >
           <div className="space-y-3">
             <h1 className="text-3xl lg:text-[42px] xl:text-[48px] font-extrabold text-white leading-[1.08] tracking-tight">
@@ -219,9 +218,8 @@ export default function WelcomePage() {
         </div>
 
         <div
-          className={`relative z-10 w-full max-w-sm mx-auto flex flex-col items-center transition-opacity duration-500 delay-100 ${
-            mounted ? "opacity-100" : "opacity-0"
-          }`}
+          className={`relative z-10 w-full max-w-sm mx-auto flex flex-col items-center transition-opacity duration-500 delay-100 ${mounted ? "opacity-100" : "opacity-0"
+            }`}
         >
           {/* Mobile Brand Header */}
           <div className="flex md:hidden items-center gap-2.5 mb-6">
@@ -263,6 +261,15 @@ export default function WelcomePage() {
               >
                 Sign in
               </button>
+
+              <button
+                type="button"
+                onClick={() => navigate("/overview")}
+                className="w-full py-2.5 text-xs font-medium text-violet-300 hover:text-violet-200 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <span>Explore Wazn Overview</span>
+                <ArrowUpRight size={14} />
+              </button>
             </div>
 
             <p className="text-[11px] text-center text-slate-400">
@@ -279,6 +286,16 @@ export default function WelcomePage() {
             <span>No ads</span>
           </div>
         </div>
+
+        {/* Bottom-Right Product Overview Button */}
+        <button
+          type="button"
+          onClick={() => navigate("/overview")}
+          className="absolute bottom-5 right-5 sm:bottom-8 sm:right-8 z-20 inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.12] text-xs font-medium text-slate-200 hover:text-white backdrop-blur-md shadow-lg transition-colors cursor-pointer"
+        >
+          <span>Product Overview</span>
+          <ArrowUpRight className="w-3.5 h-3.5 text-violet-400" />
+        </button>
       </div>
     </div>
   );
