@@ -33,7 +33,7 @@ export const HeroActionButton: React.FC<HeroActionButtonProps> = ({
           className="tactile-btn flex items-center gap-1.5 px-2 py-1 opacity-70 hover:opacity-100 transition-opacity cursor-pointer border-none bg-transparent active:scale-95"
         >
           <BarChart2 className="w-4 h-4 text-slate-300 stroke-[1.75]" />
-          <span className="text-[12px] font-medium tracking-tight text-slate-200">Statistics</span>
+          <span className="text-[12px] font-medium tracking-tight text-slate-200">Trackers</span>
         </button>
       </div>
 
