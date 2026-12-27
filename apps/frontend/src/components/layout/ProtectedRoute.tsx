@@ -9,7 +9,10 @@
 import { useEffect, useState } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
+import { AppShell, cn } from '@wazn/ui';
 import { useAuth } from '../../core/providers/AuthContext';
+import { DesktopSidebar } from './DesktopSidebar';
+import { AiChatSidebar } from '../AiChatSidebar';
 
 const NUDGES = [
   "Track your goals with Wazn",
@@ -196,6 +199,17 @@ export function ProtectedRoute() {
   const { status } = useAuth();
   const location = useLocation();
   const isPreview = new URLSearchParams(location.search).get('preview') === 'loading';
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
+    return localStorage.getItem('wazn_sidebar_collapsed') === 'true';
+  });
+
+  const toggleSidebar = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      localStorage.setItem('wazn_sidebar_collapsed', String(next));
+      return next;
+    });
+  };
 
   // While the startup session check is in-flight (or in preview mode), render the minimal loader
   if (status === 'loading' || isPreview) {
@@ -228,7 +242,24 @@ export function ProtectedRoute() {
     );
   }
 
-  return <Outlet />;
+  return (
+    <AppShell className="bg-slate-50 min-h-screen selection:bg-slate-900 selection:text-white">
+      <div className="flex flex-col md:flex-row flex-1 w-full min-h-screen">
+        <DesktopSidebar collapsed={sidebarCollapsed} onToggleCollapsed={toggleSidebar} />
+        <main
+          className={cn(
+            'flex-1 min-w-0 pb-28 md:pb-12 wazn-main-offset',
+            sidebarCollapsed ? 'md:pl-[72px]' : 'md:pl-[248px]'
+          )}
+        >
+          <div key={location.pathname} className="wazn-page-enter w-full">
+            <Outlet />
+          </div>
+        </main>
+      </div>
+      <AiChatSidebar />
+    </AppShell>
+  );
 }
 
 export default ProtectedRoute;

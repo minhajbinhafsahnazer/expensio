@@ -60,6 +60,9 @@ const envSchema = z.object({
   ADMIN_USERNAME: requiredInProd('wazn_admin'),
   ADMIN_PASSWORD: requiredInProd('wazn_admin_2025!'),
 
+  // ─── Redis (optional — used for AI tool caching) ─────────────────────────
+  REDIS_URL: z.string().optional(),
+
   // ─── AI (optional — chat endpoint is disabled if key is absent) ──────────
   // Never expose this to the frontend. Backend only.
   AI_API_KEY: z.string().optional(),

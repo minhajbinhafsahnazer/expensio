@@ -108,7 +108,7 @@ export const ReviewTransactionsModal: React.FC<ReviewTransactionsModalProps> = (
       onClick={handleClose}
     >
       <div
-        className="relative w-full max-w-sm sm:max-w-md max-h-[85vh] flex flex-col bg-slate-50 border border-slate-200 rounded-[28px] shadow-2xl animate-in zoom-in-95"
+        className="relative w-full max-w-sm sm:max-w-md min-h-[460px] sm:min-h-[540px] max-h-[88vh] flex flex-col bg-slate-50 border border-slate-200 rounded-[28px] shadow-2xl animate-in zoom-in-95"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -179,7 +179,7 @@ export const ReviewTransactionsModal: React.FC<ReviewTransactionsModalProps> = (
                   </button>
 
                   {isDropdownOpen && (
-                    <div className="absolute top-full left-0 right-0 mt-1.5 bg-white border border-slate-200 rounded-xl shadow-xl z-50 max-h-56 overflow-y-auto py-1 flex flex-col">
+                    <div className="absolute top-full left-0 right-0 mt-1.5 bg-white border border-slate-200 rounded-xl shadow-xl z-50 max-h-72 overflow-y-auto py-1 flex flex-col">
                       {ALL_CATEGORIES.map(cat => (
                         <button
                           key={cat}

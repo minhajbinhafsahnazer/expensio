@@ -11,6 +11,7 @@
  */
 
 import { generateId }      from '../../common/lib/ulid.js';
+import { aiToolCache }     from '../ai/tools/cache.js';
 import { hashPassword, verifyPassword } from '../../common/lib/password.js';
 import {
   signAccessToken,
@@ -269,5 +270,8 @@ export async function updateMe(
   }
 
   const updated = await repo.updateUser(userId, body);
+  if (body.superiorCategoriesEnabled !== undefined || body.currency !== undefined) {
+    await aiToolCache.invalidateUser(userId);
+  }
   return toUserPublic(updated);
 }

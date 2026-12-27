@@ -1,13 +1,15 @@
-﻿import { z } from 'zod';
+import { z } from 'zod';
 import { db } from '../../../database/client.js';
 import { transactions } from '../../../database/schema/transactions.js';
-import { eq, and, isNull, desc, ilike, sql } from 'drizzle-orm';
+import { eq, and, isNull, desc, gte, lt, sql } from 'drizzle-orm';
 import { findUserById } from '../../auth/auth.repository.js';
 
 export const searchTransactionsSchema = z.object({
   query: z.string().optional().describe('A text query to search in transaction descriptions, categories, or notes.'),
   limit: z.number().min(1).max(50).default(10).describe('Maximum number of transactions to return (max 50).'),
   type: z.enum(['expense', 'income']).optional().describe('Filter by expense or income.'),
+  fromDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('Optional start date filter (YYYY-MM-DD, inclusive).'),
+  toDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('Optional end date filter (YYYY-MM-DD, inclusive).'),
 });
 
 export type SearchTransactionsArgs = z.infer<typeof searchTransactionsSchema>;
@@ -23,6 +25,16 @@ export async function searchTransactions(userId: string, args: SearchTransaction
 
   if (args.type) {
     filters.push(eq(transactions.type, args.type));
+  }
+
+  if (args.fromDate) {
+    filters.push(gte(transactions.spentAt, new Date(`${args.fromDate}T00:00:00`)));
+  }
+
+  if (args.toDate) {
+    const end = new Date(`${args.toDate}T00:00:00`);
+    end.setDate(end.getDate() + 1);
+    filters.push(lt(transactions.spentAt, end));
   }
 
   if (args.query) {

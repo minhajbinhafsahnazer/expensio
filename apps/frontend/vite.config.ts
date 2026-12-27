@@ -29,14 +29,9 @@ export default defineConfig({
         start_url: "/",
         icons: [
           {
-            src: "logo.jpg",
-            sizes: "192x192",
-            type: "image/jpeg",
-          },
-          {
-            src: "logo.jpg",
+            src: "wazn-logo-512.png",
             sizes: "512x512",
-            type: "image/jpeg",
+            type: "image/png",
           },
         ],
       },
@@ -63,7 +58,7 @@ export default defineConfig({
       // This ensures the refresh_token HttpOnly cookie is scoped to the
       // same origin as the frontend, mirroring production reverse-proxy setup.
       '/api': {
-        target: 'http://localhost:4000',
+        target: 'http://127.0.0.1:4000',
         changeOrigin: true,
       },
     },

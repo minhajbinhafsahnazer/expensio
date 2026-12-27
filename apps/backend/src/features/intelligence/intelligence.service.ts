@@ -1,3 +1,4 @@
+import { getMonthDateStrings, getMonthUtcRange } from '../../common/lib/date.js';
 import { analyticsService } from '../analytics/analytics.service.js';
 import { budgetsService } from '../budgets/budgets.service.js';
 import { financialGoalsRepository } from '../financial-goals/financial-goals.repository.js';
@@ -91,22 +92,18 @@ export const intelligenceService = {
     monthKey: string, // YYYY-MM
     timezone: string = 'UTC',
   ): Promise<IntelligenceSummary> {
-    const [year, monthNum] = monthKey.split('-').map(Number);
-
     // ── 1. Date boundaries ───────────────────────────────────────────────────
-    const startOfMonth = new Date(Date.UTC(year, monthNum - 1, 1));
-    const lastDayNum = new Date(Date.UTC(year, monthNum, 0)).getUTCDate();
-    const endOfMonth = new Date(Date.UTC(year, monthNum - 1, lastDayNum, 23, 59, 59, 999));
+    const {
+      year,
+      monthNum,
+      lastDayNum,
+      startOfMonth,
+      endOfMonth,
+      prevMonthKey,
+    } = getMonthUtcRange(monthKey);
 
-    // Previous month window (for category change comparison)
-    const prevMonthNum = monthNum === 1 ? 12 : monthNum - 1;
-    const prevYear = monthNum === 1 ? year - 1 : year;
-    const prevLastDay = new Date(Date.UTC(prevYear, prevMonthNum, 0)).getUTCDate();
-    const prevFromStr = `${prevYear}-${String(prevMonthNum).padStart(2, '0')}-01`;
-    const prevToStr = `${prevYear}-${String(prevMonthNum).padStart(2, '0')}-${prevLastDay}`;
-
-    const fromStr = `${year}-${String(monthNum).padStart(2, '0')}-01`;
-    const toStr = `${year}-${String(monthNum).padStart(2, '0')}-${lastDayNum}`;
+    const { from: fromStr, to: toStr } = getMonthDateStrings(monthKey);
+    const { from: prevFromStr, to: prevToStr } = getMonthDateStrings(prevMonthKey);
 
     // ── 2. Fetch current month analytics & previous month analytics ──────────
     const [currentAnalytics, prevAnalytics] = await Promise.all([

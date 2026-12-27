@@ -1,4 +1,4 @@
-﻿import { z } from 'zod';
+import { z } from 'zod';
 import { db } from '../../../database/client.js';
 import { transactions } from '../../../database/schema/transactions.js';
 import { eq, and, isNull, gte, lt, sql } from 'drizzle-orm';
@@ -8,7 +8,9 @@ import { GLOBAL_CATEGORY_RULES } from '../../transactions/classification.service
 import { userCategories } from '../../../database/schema/user_categories.js';
 
 export const getSpendingSummarySchema = z.object({
-  timeframe: z.enum(['current_month', 'last_month', 'year_to_date']).describe('The timeframe to summarize spending for.'),
+  timeframe: z
+    .enum(['last_7_days', 'last_week', 'current_month', 'last_month', 'year_to_date'])
+    .describe('The timeframe to summarize spending for.'),
   category: z.string().optional().describe('Optional category name to filter spending (e.g. "Food", "Transport and Vehicle", etc). Use exact names where possible.'),
 });
 
@@ -24,7 +26,16 @@ export async function getSpendingSummary(userId: string, args: GetSpendingSummar
   let startDate: Date;
   let endDate: Date;
 
-  if (args.timeframe === 'current_month') {
+  if (args.timeframe === 'last_7_days') {
+    startDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6);
+    endDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  } else if (args.timeframe === 'last_week') {
+    // Previous Monday-to-Sunday calendar week
+    const dayOfWeek = (now.getDay() + 6) % 7; // 0 = Monday .. 6 = Sunday
+    const startOfThisWeek = new Date(now.getFullYear(), now.getMonth(), now.getDate() - dayOfWeek);
+    startDate = new Date(startOfThisWeek.getFullYear(), startOfThisWeek.getMonth(), startOfThisWeek.getDate() - 7);
+    endDate = startOfThisWeek;
+  } else if (args.timeframe === 'current_month') {
     startDate = new Date(now.getFullYear(), now.getMonth(), 1);
     endDate = new Date(now.getFullYear(), now.getMonth() + 1, 1);
   } else if (args.timeframe === 'last_month') {

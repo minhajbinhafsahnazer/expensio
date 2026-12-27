@@ -4,6 +4,7 @@ import { transactions } from '../../database/schema/transactions.js';
 import { userCategoryMappings } from '../../database/schema/user_category_mappings.js';
 import { eq, and, ne, isNull, sql } from 'drizzle-orm';
 import { ulid } from 'ulid';
+import { aiToolCache } from '../ai/tools/cache.js';
 
 export const transactionsService = {
   async getTransactions(userId: string, monthKey?: string) {
@@ -30,11 +31,19 @@ export const transactionsService = {
       payload.categoryConfidence = 100;
     }
     
-    return await transactionsRepository.update(id, userId, payload);
+    const updated = await transactionsRepository.update(id, userId, payload);
+    if (updated) {
+      await aiToolCache.invalidateUser(userId);
+    }
+    return updated;
   },
 
   async deleteTransaction(id: string, userId: string) {
-    return await transactionsRepository.softDelete(id, userId);
+    const deleted = await transactionsRepository.softDelete(id, userId);
+    if (deleted) {
+      await aiToolCache.invalidateUser(userId);
+    }
+    return deleted;
   },
 
   async getNeedsReviewTransactions(userId: string) {
@@ -112,6 +121,7 @@ export const transactionsService = {
       }
     });
 
+    await aiToolCache.invalidateUser(userId);
     return { success: true, count: mappings.length };
   }
 };

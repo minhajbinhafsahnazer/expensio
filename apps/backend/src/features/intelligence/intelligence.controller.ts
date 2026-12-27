@@ -1,5 +1,6 @@
 import type { FastifyRequest, FastifyReply } from 'fastify';
 import { intelligenceService } from './intelligence.service.js';
+import { getCurrentMonthKey } from '../../common/lib/date.js';
 
 export const intelligenceController = {
   /**
@@ -15,19 +16,8 @@ export const intelligenceController = {
     reply: FastifyReply,
   ) {
     const userId = request.auth.userId;
-
-    // Default to current month in YYYY-MM format (UTC)
-    const now = new Date();
-    const defaultMonth = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
-    const monthKey = request.query.month || defaultMonth;
+    const monthKey = request.query.month || getCurrentMonthKey();
     const timezone = request.query.timezone || 'UTC';
-
-    if (!/^\d{4}-\d{2}$/.test(monthKey)) {
-      return reply.status(400).send({
-        success: false,
-        message: 'Invalid month format. Expected YYYY-MM',
-      });
-    }
 
     const summary = await intelligenceService.getSummary(userId, monthKey, timezone);
 

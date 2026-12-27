@@ -1,31 +1,62 @@
 import type { FastifyRequest, FastifyReply } from 'fastify';
 import type { ZodSchema } from 'zod';
 
+export interface ValidateSchemas {
+  body?: ZodSchema;
+  query?: ZodSchema;
+  params?: ZodSchema;
+}
+
+function isZodSchema(value: ZodSchema | ValidateSchemas): value is ZodSchema {
+  return typeof (value as ZodSchema).safeParse === 'function';
+}
+
 /**
- * Generic Zod validation middleware factory.
+ * Generic Zod validation middleware factory for body, query, and params.
  *
  * Usage in route definitions:
  *   preHandler: [validate(RegisterBodySchema)]
+ *   preHandler: [validate({ query: SummaryQuerySchema })]
+ *   preHandler: [validate({ params: IdParamsSchema, body: UpdateBodySchema })]
  *
- * On success: replaces request.body with the parsed (and coerced) Zod output.
+ * On success: replaces each validated request part with the parsed/coerced Zod output.
  * On failure: short-circuits with 400 + field-level error map.
- *
- * Keeps validation out of controllers — controllers receive already-valid data.
  */
-export function validate(schema: ZodSchema) {
+export function validate(schemaOrMap: ZodSchema | ValidateSchemas) {
+  const schemas: ValidateSchemas = isZodSchema(schemaOrMap)
+    ? { body: schemaOrMap }
+    : schemaOrMap;
+
   return async (request: FastifyRequest, reply: FastifyReply): Promise<void> => {
-    const result = schema.safeParse(request.body);
+    const fields: Record<string, string> = {};
 
-    if (!result.success) {
-      const fields: Record<string, string> = {};
-      for (const issue of result.error.issues) {
-        const path = issue.path.join('.');
-        if (!fields[path]) {
-          // Keep the first error per field
-          fields[path] = issue.message;
+    const targets: Array<{ key: keyof ValidateSchemas; value: unknown; prefix: string }> = [
+      { key: 'params', value: request.params, prefix: 'params' },
+      { key: 'query', value: request.query, prefix: 'query' },
+      { key: 'body', value: request.body, prefix: '' },
+    ];
+
+    for (const target of targets) {
+      const schema = schemas[target.key];
+      if (!schema) continue;
+
+      const result = schema.safeParse(target.value);
+      if (!result.success) {
+        for (const issue of result.error.issues) {
+          const issuePath = issue.path.join('.');
+          const fieldKey = target.prefix
+            ? (issuePath ? `${target.prefix}.${issuePath}` : target.prefix)
+            : issuePath;
+          if (!fields[fieldKey]) {
+            fields[fieldKey] = issue.message;
+          }
         }
+      } else {
+        (request as unknown as Record<string, unknown>)[target.key] = result.data;
       }
+    }
 
+    if (Object.keys(fields).length > 0) {
       void reply.status(400).send({
         success: false,
         message: 'Validation failed',
@@ -37,8 +68,5 @@ export function validate(schema: ZodSchema) {
       });
       return;
     }
-
-    // Replace body with parsed data (Zod transforms + defaults applied)
-    (request as FastifyRequest & { body: unknown }).body = result.data;
   };
 }

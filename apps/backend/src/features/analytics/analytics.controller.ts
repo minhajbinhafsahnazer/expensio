@@ -9,13 +9,6 @@ export const analyticsController = {
     const userId = request.auth.userId;
     const { from, to, timezone } = request.query;
 
-    if (!from || !to) {
-      return reply.status(400).send({
-        success: false,
-        message: 'Invalid parameters. Expected from and to (YYYY-MM-DD)'
-      });
-    }
-
     const tz = timezone || 'UTC';
     const data = await analyticsService.getAnalyticsRange(userId, from, to, tz);
 
@@ -24,5 +17,5 @@ export const analyticsController = {
       data,
       message: 'Analytics retrieved successfully',
     });
-  }
+  },
 };

@@ -32,7 +32,7 @@ export const TransactionItem: React.FC<TransactionItemProps> = ({
     <div
       onClick={onClick}
       className={cn(
-        "flex items-center justify-between py-3 px-3 sm:px-4 hover:bg-slate-100/60 rounded-2xl transition-colors cursor-pointer select-none",
+        "flex items-center justify-between py-3 px-3 sm:px-4 hover:bg-slate-200/60 rounded-2xl transition-colors cursor-pointer select-none",
         className
       )}
     >

@@ -20,13 +20,6 @@ export const categoriesController = {
     const userId = request.auth.userId;
     const { name } = request.body;
 
-    if (!name || typeof name !== 'string') {
-      return reply.status(400).send({
-        success: false,
-        message: 'Category name is required',
-      });
-    }
-
     const newCategory = await categoriesService.createCustomCategory(userId, name);
 
     return reply.status(201).send({
@@ -34,5 +27,5 @@ export const categoriesController = {
       data: newCategory,
       message: 'Category created successfully',
     });
-  }
+  },
 };

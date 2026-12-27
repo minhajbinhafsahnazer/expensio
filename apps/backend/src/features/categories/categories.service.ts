@@ -3,6 +3,7 @@ import { ulid } from 'ulid';
 import { db } from '../../database/client.js';
 import { userCategories } from '../../database/schema/user_categories.js';
 import { AppError } from '../../common/errors/index.js';
+import { aiToolCache } from '../ai/tools/cache.js';
 
 export const categoriesService = {
   async getCustomCategories(userId: string) {
@@ -45,6 +46,7 @@ export const categoriesService = {
       })
       .returning();
 
+    await aiToolCache.invalidateUser(userId);
     return newCategory;
   }
 };

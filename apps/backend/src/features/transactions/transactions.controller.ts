@@ -88,10 +88,6 @@ export async function createBulkMappings(
   const userId = request.auth.userId;
   const { mappings } = request.body;
 
-  if (!mappings || !Array.isArray(mappings)) {
-    return reply.status(400).send({ success: false, message: 'Invalid mappings format' });
-  }
-
   const result = await transactionsService.createBulkMappings(userId, mappings);
 
   return reply.status(200).send({

@@ -4,7 +4,7 @@ import { db } from '../../database/client';
 import { debts } from '../../database/schema/debts';
 import { auditLogs } from '../../database/schema/audit_logs';
 import { eq, and } from 'drizzle-orm';
-import { randomUUID } from 'crypto';
+import { NotFoundError } from '../../common/errors/index.js';
 
 // In Wazn, ULIDs are used often. We'll use a simple fallback if no ULID lib is present,
 // but UUID or a custom string is fine based on schema (`id: text('id')`).
@@ -55,7 +55,7 @@ export const debtsService = {
   ): Promise<Debt | undefined> {
     const existing = await debtsRepository.findByIdAndUserId(id, userId);
     if (!existing) {
-      throw new Error('Debt not found or unauthorized');
+      throw new NotFoundError('Debt not found');
     }
 
     return db.transaction(async (tx) => {
@@ -84,7 +84,7 @@ export const debtsService = {
   async deleteDebt(id: string, userId: string, ip?: string, ua?: string): Promise<boolean> {
     const existing = await debtsRepository.findByIdAndUserId(id, userId);
     if (!existing) {
-      throw new Error('Debt not found or unauthorized');
+      throw new NotFoundError('Debt not found');
     }
 
     await db.transaction(async (tx) => {

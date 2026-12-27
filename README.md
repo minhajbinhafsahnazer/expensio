@@ -34,27 +34,46 @@ GitHub
 - Docker (for local database)
 
 ### Installation
-1. Install dependencies from the root directory:
+1. Install Wazn workspace dependencies from the root directory:
    ```bash
    pnpm install
    ```
-2. Start the local database (if required by backend):
-   ```bash
-   docker-compose up -d
-   ```
-3. Set up environment variables:
-   - Backend: Copy `apps/backend/.env.example` to `apps/backend/.env` and update values.
-   - Frontend: Copy `apps/frontend/.env.example` to `apps/frontend/.env.local` and update values.
+2. Set up environment variables:
+   - **Wazn Backend**: Copy `apps/backend/.env.example` to `apps/backend/.env`.
+   - **Wazn Frontend**: Copy `apps/frontend/.env.example` to `apps/frontend/.env.local`.
 
-### Running Applications
-To run both frontend and backend concurrently:
+### Local Development Workflow
+
+**Terminal 1 — Frontend:**
 ```bash
-pnpm dev
+pnpm dev:frontend
 ```
+Starts Wazn frontend at `http://localhost:5173`.
+
+**Terminal 2 — Backend Services & Databases:**
+```bash
+docker compose up -d
+```
+Starts all backend containers with hot-reloading and isolated databases:
+- `api` (`wazn-api`) — Wazn Fastify API on `http://localhost:4000`
+- `db` (`wazn-db`) — Wazn PostgreSQL on `localhost:5434`
+- `redis` (`wazn-redis`) — Wazn Redis on `localhost:6380`
+
+### Stopping Everything
+- **Frontend**: Press `Ctrl+C` in Terminal 1.
+- **Backend Services**:
+  ```bash
+  docker compose down
+  ```
+
+### Troubleshooting
+- **Docker container dependency or lockfile mismatch**: Rebuild containers with `docker compose up -d --build`.
+- **View backend logs**: `docker compose logs -f api`.
 
 Targeted execution:
-- **Frontend Only**: `pnpm dev:frontend`
-- **Backend Only**: `pnpm dev:backend`
+- **Wazn Frontend Only**: `pnpm dev:frontend`
+- **Wazn Backend Only**: `pnpm dev:backend`
+- **Full Turbo Dev**: `pnpm dev:all`
 
 ### Building and Testing
 - **Build Everything**: `pnpm build`

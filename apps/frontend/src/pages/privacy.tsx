@@ -19,7 +19,7 @@ export default function PrivacyPage() {
             </button>
             <div className="flex items-center gap-2">
               <div className="w-7 h-7 rounded-full overflow-hidden border border-slate-200 shadow-xs flex items-center justify-center bg-slate-950">
-                <img src="/logo.jpg" alt="Wazn" className="w-full h-full object-cover scale-[1.35]" />
+                <img src="/wazn-logo-white.svg" alt="Wazn" className="w-full h-full object-contain p-1" />
               </div>
               <span className="text-sm font-bold text-slate-900 tracking-tight">Wazn</span>
             </div>

@@ -1,4 +1,4 @@
-﻿import React from "react";
+import React from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { 
   Home, 
@@ -9,11 +9,14 @@ import {
   HelpCircle, 
   WifiOff, 
   RefreshCw, 
-  SlidersHorizontal
+  SlidersHorizontal,
+  Moon,
+  Sun
 } from "lucide-react";
 import { useAuth } from "../../core/providers/AuthContext";
 import { useSyncEngine } from "../../core/sync/SyncEngine";
 import { useTour } from "../../core/providers/TourProvider";
+import { useDesktopTheme } from "../../core/providers/ThemeContext";
 import { cn } from "@wazn/ui";
 
 interface DesktopHeaderProps {
@@ -30,6 +33,8 @@ export const DesktopHeader: React.FC<DesktopHeaderProps> = ({
   const { user } = useAuth();
   const { isOnline, pendingCount, syncStatus, flush } = useSyncEngine();
   const { startTour } = useTour();
+  const { theme, toggleTheme } = useDesktopTheme();
+  const isDark = theme === "dark";
 
   const navItems = [
     {
@@ -91,10 +96,10 @@ export const DesktopHeader: React.FC<DesktopHeaderProps> = ({
         className
       )}
     >
-      <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between gap-6">
+      <div className="max-w-7xl mx-auto px-4 lg:px-6 h-16 flex items-center justify-between gap-3 lg:gap-6">
         
         {/* Left: Brand Logo & Navigation Links */}
-        <div className="flex items-center gap-8">
+        <div className="flex items-center gap-3 lg:gap-8 min-w-0">
           <Link
             to="/"
             className="flex items-center gap-2.5 group cursor-pointer"
@@ -102,9 +107,9 @@ export const DesktopHeader: React.FC<DesktopHeaderProps> = ({
           >
             <div className="w-9 h-9 rounded-xl overflow-hidden border border-slate-200/80 shadow-xs flex items-center justify-center shrink-0 bg-slate-900 group-hover:scale-105 transition-transform">
               <img
-                src="/logo.jpg"
+                src="/wazn-logo-white.svg"
                 alt="Wazn Logo"
-                className="w-full h-full object-cover scale-[1.35]"
+                className="w-full h-full object-contain p-1.5"
               />
             </div>
             <div className="flex flex-col">
@@ -127,10 +132,14 @@ export const DesktopHeader: React.FC<DesktopHeaderProps> = ({
                   key={item.id}
                   to={item.path}
                   className={cn(
-                    "flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all duration-150 cursor-pointer select-none",
+                    "flex items-center gap-1.5 lg:gap-2 px-2.5 lg:px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all duration-150 cursor-pointer select-none",
                     isActive
-                      ? "bg-slate-950 text-white shadow-xs"
-                      : "text-slate-600 hover:text-slate-950 hover:bg-white/60"
+                      ? isDark
+                        ? "bg-violet-600 text-white shadow-xs"
+                        : "bg-slate-950 text-white shadow-xs"
+                      : isDark
+                        ? "text-slate-300 hover:text-white hover:bg-white/10"
+                        : "text-slate-600 hover:text-slate-950 hover:bg-white/60"
                   )}
                 >
                   <Icon size={14} strokeWidth={isActive ? 2.5 : 2} />
@@ -159,7 +168,7 @@ export const DesktopHeader: React.FC<DesktopHeaderProps> = ({
                 : "All data synced and secure"
             }
             className={cn(
-              "flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border transition-all cursor-default select-none",
+              "hidden xl:flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border transition-all cursor-default select-none",
               !isOnline
                 ? "bg-amber-50 text-amber-800 border-amber-200"
                 : syncStatus === "syncing"
@@ -192,11 +201,22 @@ export const DesktopHeader: React.FC<DesktopHeaderProps> = ({
             )}
           </div>
 
+          {/* Desktop Theme Toggle */}
+          <button
+            type="button"
+            onClick={toggleTheme}
+            className="flex items-center justify-center w-8 h-8 rounded-xl bg-white border border-slate-200/80 hover:bg-slate-100 text-slate-700 shadow-2xs transition-all cursor-pointer"
+            title={isDark ? "Switch to light mode" : "Switch to dark mode"}
+            aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
+          >
+            {isDark ? <Sun size={14} className="text-amber-400" /> : <Moon size={14} />}
+          </button>
+
           {/* Guided Tour Trigger */}
           <button
             type="button"
             onClick={startTour}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-200/80 hover:bg-slate-100 text-slate-700 text-xs font-semibold shadow-2xs transition-all cursor-pointer"
+            className="hidden lg:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-200/80 hover:bg-slate-100 text-slate-700 text-xs font-semibold shadow-2xs transition-all cursor-pointer"
             title="Interactive App Walkthrough"
           >
             <HelpCircle size={14} className="text-indigo-600" />
@@ -207,11 +227,16 @@ export const DesktopHeader: React.FC<DesktopHeaderProps> = ({
           <button
             type="button"
             onClick={handleAddClick}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-950 hover:bg-slate-800 active:scale-95 text-white text-xs font-bold shadow-sm transition-all cursor-pointer"
+            className={cn(
+              "flex items-center gap-1.5 px-3 lg:px-4 py-2 rounded-xl active:scale-95 text-white text-xs font-bold whitespace-nowrap shadow-sm transition-all cursor-pointer",
+              isDark
+                ? "bg-violet-600 hover:bg-violet-500"
+                : "bg-slate-950 hover:bg-slate-800"
+            )}
             title="Log new expense or income (Ctrl+N)"
           >
             <Plus size={15} strokeWidth={2.5} />
-            <span>New Transaction</span>
+            <span className="hidden lg:inline">New Transaction</span>
           </button>
 
           {/* User Profile Avatar */}

@@ -1,12 +1,16 @@
 import React, { useState, useRef, useEffect } from "react";
-import { useNavigate, Link } from "react-router-dom";
-import { Trash2, ChevronDown, Keyboard, Wifi, WifiOff, RefreshCw, X, ArrowDown, TrendingUp, HelpCircle, Search, Plus, Target, PieChart, ArrowUpRight } from "lucide-react";
+import { useNavigate, useLocation, Link } from "react-router-dom";
+import { Trash2, ChevronDown, Keyboard, Wifi, WifiOff, RefreshCw, X, ArrowDown, TrendingUp, HelpCircle, Search, Target, PieChart, ArrowUpRight, Sparkles } from "lucide-react";
 import { OnboardingTour } from "../components/OnboardingTour";
 import { SectionInfoModal } from "../components/SectionInfoModal";
-import { DesktopHeader } from "../components/layout/DesktopHeader";
+import { PageUtilityActions } from "../components/layout/PageUtilityActions";
 import {
-  AppShell,
-  Container,
+  PageContainer,
+  PageHeader,
+  ContentGrid,
+  Card,
+  SectionHeader,
+  EmptyState,
   Stack,
   MonthSummary,
   MonthSummarySkeleton,
@@ -45,6 +49,7 @@ export interface ExpenseEntry {
 
 export const HomePage: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const [isSheetOpen, setIsSheetOpen] = useState(false);
   const [currencyVal, setCurrencyVal] = useState<number | undefined>(undefined);
   const [entryType, setEntryType] = useState<"expense" | "income">("expense");
@@ -131,7 +136,15 @@ export const HomePage: React.FC = () => {
   const { enqueue, enqueueMany, pendingCount, syncStatus, isOnline } = useSyncEngine();
 
   const [searchQuery, setSearchQuery] = useState("");
+  const [isSearchExpanded, setIsSearchExpanded] = useState(false);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const [filterType, setFilterType] = useState<"all" | "expense" | "income">("all");
+
+  useEffect(() => {
+    if (!isSearchExpanded) return;
+    const id = requestAnimationFrame(() => searchInputRef.current?.focus());
+    return () => cancelAnimationFrame(id);
+  }, [isSearchExpanded]);
 
   const handleOpenAddExpense = () => {
     setEditingTransaction(null);
@@ -146,14 +159,17 @@ export const HomePage: React.FC = () => {
     setIsSheetOpen(true);
   };
 
-  // Keyboard shortcut Ctrl+N / Cmd+N & URL action trigger for desktop
+  // URL action trigger for desktop sidebar (+ New Transaction)
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
+    const params = new URLSearchParams(location.search);
     if (params.get("action") === "add-expense") {
       handleOpenAddExpense();
       navigate("/", { replace: true });
     }
+  }, [location.search]);
 
+  // Keyboard shortcut Ctrl+N / Cmd+N
+  useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "n") {
         e.preventDefault();
@@ -165,7 +181,7 @@ export const HomePage: React.FC = () => {
   }, []);
 
   const userCurrency = user?.currency || "INR";
-  const userCurrencySymbol = CURRENCIES.find(c => c.code === userCurrency)?.symbol || "â‚¹";
+  const userCurrencySymbol = CURRENCIES.find(c => c.code === userCurrency)?.symbol || "₹";
 
   // Auto-start guided onboarding tour for first-time logged-in users
   useEffect(() => {
@@ -659,25 +675,39 @@ export const HomePage: React.FC = () => {
   };
 
   return (
-    <AppShell className="bg-slate-50 min-h-screen pb-28 selection:bg-slate-900 selection:text-white">
+    <>
       {/* Onboarding Guided Tour Modal */}
       <OnboardingTour isOpen={isTourOpen} onClose={() => setIsTourOpen(false)} />
 
-      {/* Responsive Desktop Header */}
-      <DesktopHeader onAddExpense={handleOpenAddExpense} />
-
-      <Container size="2xl" className="pt-safe md:pt-8 max-w-md md:max-w-3xl lg:max-w-7xl">
+      <PageContainer>
         <Stack gap={6}>
+          <PageHeader
+            title="Dashboard"
+            subtitle="Monthly overview, recent transactions, and quick capture."
+            actions={<PageUtilityActions />}
+            className="hidden md:flex"
+          />
+
           {/* Dashboard Header (Mobile Only) */}
           <div className="flex md:hidden items-center justify-between px-2 pb-2">
             <div className="font-bold text-slate-900 flex items-center gap-2 tracking-tight">
               <div className="w-8 h-8 rounded-full overflow-hidden flex items-center justify-center shrink-0 shadow-sm border border-slate-200">
-                <img src="/logo.jpg" alt="Wazn Logo" className="w-full h-full object-cover scale-[1.35]" />
+                <img src="/wazn-logo.svg" alt="Wazn Logo" className="w-full h-full object-contain p-1" />
               </div>
               <span className="text-lg">Wazn</span>
             </div>
 
             <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => navigate("/ai")}
+                className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-white border border-slate-200/80 hover:bg-slate-100 text-slate-700 text-[11px] font-semibold shadow-2xs transition-all cursor-pointer"
+                title="Open Wazn AI"
+              >
+                <Sparkles size={13} className="text-violet-600" />
+                <span>AI</span>
+              </button>
+
               <button
                 onClick={() => setIsTourOpen(true)}
                 className="flex items-center gap-1 px-2 py-1 rounded-full bg-white border border-slate-200/80 hover:bg-slate-100 text-slate-700 text-[11px] font-semibold shadow-2xs transition-all cursor-pointer"
@@ -696,7 +726,7 @@ export const HomePage: React.FC = () => {
             </div>
           </div>
 
-          {/* Sync status indicator â€” only shown when relevant on mobile */}
+          {/* Sync status indicator — only shown when relevant on mobile */}
           {(!isOnline || pendingCount > 0 || syncStatus === 'syncing') && (
             <div className="md:hidden" style={{
               display: 'flex',
@@ -712,26 +742,24 @@ export const HomePage: React.FC = () => {
               border: `1px solid ${!isOnline ? '#fde68a' : syncStatus === 'error' ? '#fca5a5' : '#bbf7d0'}`,
             }}>
               {!isOnline ? (
-                <><WifiOff size={12} /> Offline â€” {pendingCount} queued</>
+                <><WifiOff size={12} /> Offline — {pendingCount} queued</>
               ) : syncStatus === 'syncing' ? (
-                <><RefreshCw size={12} style={{ animation: 'spin 1s linear infinite' }} /> Syncingâ€¦</>
+                <><RefreshCw size={12} style={{ animation: 'spin 1s linear infinite' }} /> Syncing…</>
               ) : syncStatus === 'error' ? (
-                <><RefreshCw size={12} /> Sync failed â€” will retry</>
+                <><RefreshCw size={12} /> Sync failed — will retry</>
               ) : (
                 <><Wifi size={12} /> {pendingCount} pending</>
               )}
             </div>
           )}
 
-          {/* Responsive Dashboard Grid: Single Column on Mobile, 2 Columns (8 / 4) on Desktop */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start w-full">
-            
-            {/* Left / Main Column (lg:col-span-8): Summary Card + Ledger */}
-            <div className="lg:col-span-8 flex flex-col gap-6 w-full">
-              {/* 1. Bluish Gradient Month Summary Card */}
-              <div className="relative group z-30">
+          {/* Responsive Dashboard Top Row: Summary Card (8) + Month at a Glance (4) matched in height */}
+          <ContentGrid preset="8-4" align="stretch">
+            {/* Left / Main Column (lg:col-span-8): Bluish Gradient Month Summary Card */}
+            <div className="lg:col-span-8 flex flex-col w-full">
+              <div className="relative group z-30 h-full">
                 {isLoadingAnalytics ? (
-                  <MonthSummarySkeleton />
+                  <MonthSummarySkeleton className="h-full" />
                 ) : (
                   <MonthSummary
                     monthName={analyticsData?.period?.from ? new Date(`${analyticsData.period.from}`).toLocaleString('en-US', { month: 'long', year: 'numeric' }) : "Current Month"}
@@ -760,18 +788,100 @@ export const HomePage: React.FC = () => {
                   />
                 )}
               </div>
+            </div>
 
+            {/* Right / Desktop Sidebar Column (hidden on mobile, lg:flex on PC) */}
+            <div className="hidden lg:flex lg:col-span-4 w-full">
+              {/* Monthly Financial Health Pulse Card */}
+              <Card padding="md" className="flex flex-col justify-between gap-4 h-full w-full">
+                <div className="flex flex-col gap-4">
+                  <SectionHeader
+                    title="Month at a Glance"
+                    className="pb-3 border-b border-slate-100"
+                    action={
+                      <Link
+                        to="/analytics"
+                        className="text-xs font-semibold text-purple-600 hover:text-purple-700 flex items-center gap-0.5"
+                      >
+                        <span>Full Analytics</span>
+                        <ArrowUpRight size={12} />
+                      </Link>
+                    }
+                  />
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-100 flex flex-col gap-1">
+                      <span className="text-[11px] font-medium text-slate-500">Today's Spend</span>
+                      <span className="text-base font-bold text-slate-900 tabular-nums">
+                        {userCurrencySymbol}{todayTotal.toLocaleString("en-IN")}
+                      </span>
+                    </div>
+
+                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-100 flex flex-col gap-1">
+                      <span className="text-[11px] font-medium text-slate-500">Total Income</span>
+                      <span className="text-base font-bold text-emerald-600 tabular-nums">
+                        {userCurrencySymbol}{(analyticsData?.totalIncome || 0).toLocaleString("en-IN")}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Quick Nav Shortcut Cards */}
+                <div className="flex flex-col gap-2 pt-1">
+                  <Link
+                    to="/portfolio"
+                    className="p-3 rounded-xl border border-slate-100 bg-slate-50/60 hover:bg-slate-100 hover:border-slate-200 transition-all flex items-center justify-between group"
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-7 h-7 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                        <Target size={15} />
+                      </div>
+                      <div className="text-left">
+                        <div className="text-xs font-bold text-slate-800 group-hover:text-slate-950">Portfolio & Goals</div>
+                        <div className="text-[10px] text-slate-400">Savings targets & investments</div>
+                      </div>
+                    </div>
+                    <ArrowUpRight size={14} className="text-slate-400 group-hover:text-slate-700 transition-colors" />
+                  </Link>
+
+                  <Link
+                    to="/analytics"
+                    className="p-3 rounded-xl border border-slate-100 bg-slate-50/60 hover:bg-slate-100 hover:border-slate-200 transition-all flex items-center justify-between group"
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-7 h-7 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center">
+                        <PieChart size={15} />
+                      </div>
+                      <div className="text-left">
+                        <div className="text-xs font-bold text-slate-800 group-hover:text-slate-950">Spending Insights</div>
+                        <div className="text-[10px] text-slate-400">Category breakdown & trends</div>
+                      </div>
+                    </div>
+                    <ArrowUpRight size={14} className="text-slate-400 group-hover:text-slate-700 transition-colors" />
+                  </Link>
+                </div>
+              </Card>
+            </div>
+          </ContentGrid>
+
+          {/* Transactions Ledger Section */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 w-full">
+            <div className="lg:col-span-8 flex flex-col gap-4 w-full">
               {(isTransactionsLoading || isLoadingSummaries) && displayedGroupedExpenses.length === 0 ? (
                 <TransactionListSkeleton />
               ) : displayedGroupedExpenses.length === 0 && monthlySummaries.length === 0 ? (
-                <div className="py-6 text-center text-xs font-semibold text-slate-400 font-mono mt-4">
-                  {searchQuery || filterType !== "all" ? "No matching transactions found" : "No transactions recorded yet"}
-                </div>
+                <Card padding="sm" className="mt-2">
+                  <EmptyState
+                    compact
+                    title={searchQuery || filterType !== "all" ? "No matching transactions found" : "No transactions recorded yet"}
+                    description={searchQuery || filterType !== "all" ? "Try clearing your search or filter." : "Tap + New Transaction to log your first expense or income."}
+                  />
+                </Card>
               ) : (
                 <>
-                  {/* Transactions Header & Search / Filter Controls */}
-                  <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 px-2 pt-2 pb-1 mt-2">
-                    <div className="flex items-center gap-1.5">
+                  {/* Transactions Header & Expandable Search + Filter Controls */}
+                  <div className="flex items-center justify-between gap-2 px-2 pt-2 pb-1">
+                    <div className="flex items-center gap-1.5 shrink-0">
                       <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Transactions</span>
                       <SectionInfoModal
                         content={{
@@ -787,26 +897,60 @@ export const HomePage: React.FC = () => {
                         tourStepId="recent-transactions"
                       />
                     </div>
-                    
-                    <div className="flex items-center gap-2 w-full sm:w-auto">
-                      {/* Search Bar */}
-                      <div className="relative flex-1 sm:w-44">
-                        <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                        <input
-                          type="text"
-                          placeholder="Search..."
-                          value={searchQuery}
-                          onChange={(e) => setSearchQuery(e.target.value)}
-                          className="w-full h-7 pl-7 pr-2 text-xs bg-white border border-slate-200/80 rounded-full focus:outline-none focus:ring-1 focus:ring-slate-900 placeholder-slate-400 font-medium"
-                        />
-                        {searchQuery && (
-                          <button
-                            type="button"
-                            onClick={() => setSearchQuery("")}
-                            className="absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5"
-                          >
-                            <X size={12} />
-                          </button>
+
+                    <div className="flex items-center justify-end gap-2 ml-auto min-w-0">
+                      {/* Expandable Search: icon only initially, elongates left when clicked */}
+                      <div
+                        className={cn(
+                          "relative flex items-center h-8 rounded-full border border-slate-200/80 bg-white transition-all duration-200 ease-out overflow-hidden shrink-0",
+                          isSearchExpanded || searchQuery ? "w-36 sm:w-52 px-2.5" : "w-8 justify-center"
+                        )}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setIsSearchExpanded(true)}
+                          aria-label="Search transactions"
+                          className={cn(
+                            "flex items-center justify-center text-slate-400 hover:text-slate-700 transition-colors shrink-0 cursor-pointer",
+                            isSearchExpanded || searchQuery ? "mr-1.5" : "w-full h-full"
+                          )}
+                        >
+                          <Search size={13} />
+                        </button>
+                        {(isSearchExpanded || searchQuery) && (
+                          <>
+                            <input
+                              ref={searchInputRef}
+                              type="text"
+                              placeholder="Search..."
+                              value={searchQuery}
+                              onChange={(e) => setSearchQuery(e.target.value)}
+                              onBlur={() => {
+                                if (!searchQuery) setIsSearchExpanded(false);
+                              }}
+                              onKeyDown={(e) => {
+                                if (e.key === "Escape") {
+                                  setSearchQuery("");
+                                  setIsSearchExpanded(false);
+                                }
+                              }}
+                              className="w-full min-w-0 bg-transparent text-xs text-slate-900 placeholder-slate-400 font-medium focus:outline-none"
+                            />
+                            {searchQuery && (
+                              <button
+                                type="button"
+                                onMouseDown={(e) => e.preventDefault()}
+                                onClick={() => {
+                                  setSearchQuery("");
+                                  setIsSearchExpanded(false);
+                                }}
+                                aria-label="Clear search"
+                                className="text-slate-400 hover:text-slate-600 p-0.5 ml-1 shrink-0 cursor-pointer"
+                              >
+                                <X size={12} />
+                              </button>
+                            )}
+                          </>
                         )}
                       </div>
 
@@ -818,7 +962,7 @@ export const HomePage: React.FC = () => {
                             type="button"
                             onClick={() => setFilterType(t)}
                             className={cn(
-                              "px-3 py-1 text-[10px] font-bold uppercase rounded-full transition-all cursor-pointer",
+                              "px-2.5 sm:px-3 py-1 text-[10px] font-bold uppercase rounded-full transition-all cursor-pointer",
                               filterType === t ? "bg-white text-slate-900 shadow-2xs" : "text-slate-500 hover:text-slate-800"
                             )}
                           >
@@ -829,7 +973,7 @@ export const HomePage: React.FC = () => {
                     </div>
                   </div>
                   
-                  <div className="flex flex-col bg-white border border-slate-200/60 rounded-2xl p-2 shadow-sm">
+                  <Card padding="none" className="flex flex-col p-2">
                     {/* Render Current Month (which is just the matching groups in displayedGroupedExpenses) */}
                     {displayedGroupedExpenses
                       .filter(group => {
@@ -929,123 +1073,24 @@ export const HomePage: React.FC = () => {
                           </div>
                         );
                       })}
-                  </div>
+                  </Card>
                 </>
               )}
 
               {/* Sync Status Indicator for mobile */}
               <div className="md:hidden flex items-center justify-center mt-4 mb-2">
                 <span className="text-[10px] font-medium text-slate-400">
-                  {!isOnline && pendingCount > 0 ? "Offline Â· Saved locally" : 
-                   syncStatus === 'syncing' ? "â†» Syncingâ€¦" : 
-                   syncStatus === 'error' ? "Couldn't sync Â· Will retry" : 
-                   "âœ“ Synced"}
+                  {!isOnline && pendingCount > 0 ? "Offline · Saved locally" : 
+                   syncStatus === 'syncing' ? "↻ Syncing…" : 
+                   syncStatus === 'error' ? "Couldn't sync · Will retry" : 
+                   "✓ Synced"}
                 </span>
               </div>
-            </div>
-
-            {/* Right / Desktop Sidebar Column (hidden on mobile, lg:flex on PC) */}
-            <div className="hidden lg:flex lg:col-span-4 flex-col gap-5 sticky top-24 w-full">
-              
-              {/* 1. Quick Add Transaction Desktop Action Card */}
-              <div className="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-xs flex flex-col gap-4">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center font-bold">
-                      <Plus size={16} strokeWidth={2.5} />
-                    </div>
-                    <div>
-                      <h3 className="text-sm font-bold text-slate-900 tracking-tight">Quick Action</h3>
-                      <p className="text-[11px] text-slate-400 font-medium">Log spend or earnings</p>
-                    </div>
-                  </div>
-                  <span className="text-[10px] font-mono font-semibold bg-slate-100 text-slate-500 px-2 py-0.5 rounded-md border border-slate-200/60">
-                    Ctrl + N
-                  </span>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={handleOpenAddExpense}
-                  className="w-full py-3 px-4 bg-slate-950 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition-all shadow-xs flex items-center justify-center gap-2 cursor-pointer active:scale-[0.98]"
-                >
-                  <Plus size={15} strokeWidth={2.5} />
-                  <span>+ Add New Transaction</span>
-                </button>
-              </div>
-
-              {/* 2. Monthly Financial Health Pulse Card */}
-              <div className="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-xs flex flex-col gap-4">
-                <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 font-mono">
-                    Month at a Glance
-                  </h3>
-                  <Link
-                    to="/analytics"
-                    className="text-[11px] font-semibold text-purple-600 hover:text-purple-700 flex items-center gap-0.5"
-                  >
-                    <span>Full Analytics</span>
-                    <ArrowUpRight size={12} />
-                  </Link>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-100 flex flex-col gap-1">
-                    <span className="text-[11px] font-medium text-slate-500">Today's Spend</span>
-                    <span className="text-base font-bold text-slate-900 tabular-nums">
-                      {userCurrencySymbol}{todayTotal.toLocaleString("en-IN")}
-                    </span>
-                  </div>
-
-                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-100 flex flex-col gap-1">
-                    <span className="text-[11px] font-medium text-slate-500">Total Income</span>
-                    <span className="text-base font-bold text-emerald-600 tabular-nums">
-                      {userCurrencySymbol}{(analyticsData?.totalIncome || 0).toLocaleString("en-IN")}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Quick Nav Shortcut Cards */}
-                <div className="flex flex-col gap-2 pt-1">
-                  <Link
-                    to="/portfolio"
-                    className="p-3 rounded-xl border border-slate-100 bg-slate-50/60 hover:bg-slate-100 hover:border-slate-200 transition-all flex items-center justify-between group"
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-7 h-7 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
-                        <Target size={15} />
-                      </div>
-                      <div className="text-left">
-                        <div className="text-xs font-bold text-slate-800 group-hover:text-slate-950">Portfolio & Goals</div>
-                        <div className="text-[10px] text-slate-400">Savings targets & investments</div>
-                      </div>
-                    </div>
-                    <ArrowUpRight size={14} className="text-slate-400 group-hover:text-slate-700 transition-colors" />
-                  </Link>
-
-                  <Link
-                    to="/analytics"
-                    className="p-3 rounded-xl border border-slate-100 bg-slate-50/60 hover:bg-slate-100 hover:border-slate-200 transition-all flex items-center justify-between group"
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-7 h-7 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center">
-                        <PieChart size={15} />
-                      </div>
-                      <div className="text-left">
-                        <div className="text-xs font-bold text-slate-800 group-hover:text-slate-950">Spending Insights</div>
-                        <div className="text-[10px] text-slate-400">Category breakdown & trends</div>
-                      </div>
-                    </div>
-                    <ArrowUpRight size={14} className="text-slate-400 group-hover:text-slate-700 transition-colors" />
-                  </Link>
-                </div>
-              </div>
-
             </div>
           </div>
 
         </Stack>
-      </Container>
+      </PageContainer>
 
       {/* Dominating Floating Action Dock: Mobile Only */}
       <HeroActionButton
@@ -1445,7 +1490,7 @@ export const HomePage: React.FC = () => {
       </CaptureSheet>
 
 
-    </AppShell>
+    </>
   );
 };
 

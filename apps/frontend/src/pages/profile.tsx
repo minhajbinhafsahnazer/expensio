@@ -5,11 +5,12 @@ import { useAuth } from "../core/providers/AuthContext";
 import { useSyncEngine } from "../core/sync/SyncEngine";
 import { queue } from "../core/sync/db";
 import { useQueryClient } from "@tanstack/react-query";
-import { AppShell, Container, Stack, BottomNav, cn } from "@wazn/ui";
-import { DesktopHeader } from "../components/layout/DesktopHeader";
+import { PageContainer, PageHeader, ContentGrid, Stack, BottomNav, cn } from "@wazn/ui";
 import { OnboardingTour } from "../components/OnboardingTour";
 import { CURRENCIES, CurrencyCode } from "../constants/currencies";
 import { useToast } from "../core/providers/ToastProvider";
+import { useDesktopTheme } from "../core/providers/ThemeContext";
+import { PageUtilityActions } from "../components/layout/PageUtilityActions";
 
 export default function ProfilePage() {
   const navigate = useNavigate();
@@ -17,6 +18,8 @@ export default function ProfilePage() {
   const { pendingCount, syncStatus, isOnline, flush } = useSyncEngine();
   const queryClient = useQueryClient();
   const { showToast } = useToast();
+  const { theme, toggleTheme } = useDesktopTheme();
+  const isDark = theme === "dark";
   const [isTourOpen, setIsTourOpen] = useState(false);
   const [showCurrencyModal, setShowCurrencyModal] = useState(false);
   const [isManualSyncing, setIsManualSyncing] = useState(false);
@@ -223,15 +226,19 @@ export default function ProfilePage() {
   };
 
   return (
-    <AppShell className="bg-slate-50 min-h-screen pb-28 selection:bg-slate-900 selection:text-white">
+    <>
       {/* Onboarding Tour Modal */}
       <OnboardingTour isOpen={isTourOpen} onClose={() => setIsTourOpen(false)} />
 
-      {/* Desktop Navigation Bar */}
-      <DesktopHeader />
-
-      <Container size="2xl" className="pt-safe md:pt-8 max-w-md md:max-w-3xl lg:max-w-5xl">
+      <PageContainer>
         <Stack gap={6}>
+          <PageHeader
+            title="Settings"
+            subtitle="Account preferences, sync status, and data management."
+            actions={<PageUtilityActions />}
+            className="hidden md:flex"
+          />
+
           {/* Header (Mobile Only) */}
           <div className="flex md:hidden items-center gap-2 px-2 pb-6">
             <button
@@ -244,51 +251,86 @@ export default function ProfilePage() {
           </div>
 
           {/* Responsive 2-Column Grid on Desktop */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start w-full">
+          <ContentGrid preset="7-5">
             
-            {/* Column 1 (5 cols): Profile Hero + Personal Info + Community */}
+            {/* Column 1 (5 cols): Profile Identity + Personal Info + Community */}
             <div className="lg:col-span-5 flex flex-col gap-6 w-full">
-              {/* Profile Hero */}
-              <div className="bg-white border border-slate-200/80 rounded-3xl p-6 shadow-xs flex flex-col items-center justify-center text-center">
-                <div className="w-20 h-20 bg-slate-900 text-white rounded-full flex items-center justify-center text-3xl font-bold shadow-md mb-4 uppercase">
-                  {user?.fullName ? (user.fullName.split(' ').map(n => n[0]).join('').slice(0, 2)) : (user?.email ? (user.email.split('@')[0].charAt(0) + user.email.split('@')[0].slice(-1)).toUpperCase() : "MJ")}
+              {/* Compact Profile Identity Card */}
+              <div
+                className={cn(
+                  "rounded-xl border p-4 sm:p-5 flex items-center justify-between gap-3.5 transition-colors",
+                  isDark
+                    ? "bg-[#0e0e1c] border-white/[0.08]"
+                    : "bg-white border-slate-200/80 shadow-xs"
+                )}
+              >
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <div className="w-12 h-12 bg-violet-600 text-white rounded-full flex items-center justify-center text-base font-bold uppercase shrink-0">
+                    {user?.fullName ? (user.fullName.split(' ').map(n => n[0]).join('').slice(0, 2)) : (user?.email ? (user.email.split('@')[0].charAt(0) + user.email.split('@')[0].slice(-1)).toUpperCase() : "MJ")}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <h2 className={cn("text-base font-semibold tracking-tight truncate", isDark ? "text-white" : "text-slate-900")}>
+                        {user?.fullName || (user?.email ? user.email.split("@")[0] : "User")}
+                      </h2>
+                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-500 shrink-0">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                        Active
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-400 truncate mt-0.5">
+                      {user?.email || "minhaj@example.com"}
+                    </p>
+                  </div>
                 </div>
-                <h2 className="text-xl font-bold text-slate-900 tracking-tight">
-                  {user?.fullName || (user?.email ? user.email.split("@")[0] : "User")}
-                </h2>
-                <p className="text-sm text-slate-500 font-medium truncate max-w-full">
-                  {user?.email || "minhaj@example.com"}
-                </p>
-                <div className="mt-3 px-3 py-1 bg-slate-100 rounded-full text-[11px] font-semibold text-slate-600 flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                  <span>Active Account</span>
-                </div>
+                <button
+                  type="button"
+                  onClick={handleOpenEditDetails}
+                  className={cn(
+                    "px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer shrink-0 border",
+                    isDark
+                      ? "text-violet-300 bg-violet-500/15 border-violet-500/25 hover:bg-violet-500/25"
+                      : "text-violet-700 bg-violet-50 border-violet-200/80 hover:bg-violet-100"
+                  )}
+                >
+                  Edit
+                </button>
               </div>
 
               {/* PERSONAL INFORMATION */}
-              <section className="flex flex-col gap-1">
-                <div className="flex items-center justify-between px-2 mb-2">
-                  <h3 className="text-xs font-bold text-slate-400 tracking-widest uppercase">
+              <section className="flex flex-col gap-2">
+                <div className="flex items-center justify-between px-1">
+                  <h3 className="text-[11px] font-semibold text-slate-400 tracking-wider uppercase">
                     Personal Information
                   </h3>
                   <button
                     type="button"
                     onClick={handleOpenEditDetails}
-                    className="text-xs font-semibold text-indigo-600 hover:text-indigo-700 flex items-center gap-1 cursor-pointer"
+                    className={cn(
+                      "text-xs font-medium flex items-center gap-1 cursor-pointer transition-colors",
+                      isDark ? "text-violet-400 hover:text-violet-300" : "text-violet-600 hover:text-violet-700"
+                    )}
                   >
-                    <Edit2 size={13} />
+                    <Edit2 size={12} />
                     Edit Details
                   </button>
                 </div>
 
-                <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col divide-y divide-slate-100">
+                <div
+                  className={cn(
+                    "rounded-xl border overflow-hidden flex flex-col divide-y",
+                    isDark
+                      ? "bg-[#0e0e1c] border-white/[0.08] divide-white/[0.06]"
+                      : "bg-white border-slate-200/80 shadow-xs divide-slate-100"
+                  )}
+                >
                   {/* Full Name */}
                   <div className="flex items-center justify-between p-4">
                     <div className="flex items-center gap-3 text-slate-700 font-medium text-sm">
-                      <User size={18} className="text-slate-400" />
+                      <User size={17} className="text-slate-400" />
                       Full Name
                     </div>
-                    <span className={cn("text-sm font-semibold", user?.fullName ? "text-slate-900" : "text-slate-400 font-normal")}>
+                    <span className={cn("text-sm font-medium", user?.fullName ? "text-slate-900" : "text-slate-400 font-normal")}>
                       {user?.fullName || "Not added"}
                     </span>
                   </div>
@@ -296,10 +338,10 @@ export default function ProfilePage() {
                   {/* Email */}
                   <div className="flex items-center justify-between p-4">
                     <div className="flex items-center gap-3 text-slate-700 font-medium text-sm">
-                      <Mail size={18} className="text-slate-400" />
+                      <Mail size={17} className="text-slate-400" />
                       Email
                     </div>
-                    <span className="text-sm font-semibold text-slate-900 truncate max-w-[200px] sm:max-w-none">
+                    <span className="text-sm font-medium text-slate-900 truncate max-w-[200px] sm:max-w-none">
                       {user?.email || "Not added"}
                     </span>
                   </div>
@@ -307,10 +349,10 @@ export default function ProfilePage() {
                   {/* Phone Number */}
                   <div className="flex items-center justify-between p-4">
                     <div className="flex items-center gap-3 text-slate-700 font-medium text-sm">
-                      <Phone size={18} className="text-slate-400" />
+                      <Phone size={17} className="text-slate-400" />
                       Phone Number
                     </div>
-                    <span className={cn("text-sm font-semibold", user?.phoneNumber ? "text-slate-900" : "text-slate-400 font-normal")}>
+                    <span className={cn("text-sm font-medium", user?.phoneNumber ? "text-slate-900" : "text-slate-400 font-normal")}>
                       {user?.phoneNumber || "Not added"}
                     </span>
                   </div>
@@ -318,28 +360,50 @@ export default function ProfilePage() {
               </section>
 
               {/* SHARE WAZN / COMMUNITY */}
-              <section className="flex flex-col gap-1">
-                <h3 className="text-xs font-bold text-slate-400 tracking-widest uppercase mb-2 px-2">
+              <section className="flex flex-col gap-2">
+                <h3 className="text-[11px] font-semibold text-slate-400 tracking-wider uppercase px-1">
                   Community
                 </h3>
-                <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col transition-all">
+                <div
+                  className={cn(
+                    "rounded-xl border overflow-hidden flex flex-col transition-colors",
+                    isDark ? "bg-[#0e0e1c] border-white/[0.08]" : "bg-white border-slate-200/80 shadow-xs"
+                  )}
+                >
                   <a
                     href="whatsapp://send?text=Check%20out%20Wazn!%0A-%20Measure%20and%20balance%20your%20expenses%0A-%20Track%20your%20wealth%20and%20debts%0A-%20AI-powered%20financial%20intelligence%0A%0Ahttps://wazn.app/welcome"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex items-center justify-between p-4 hover:bg-slate-50 active:bg-slate-100 transition-colors text-left"
+                    className={cn(
+                      "flex items-center justify-between p-4 transition-colors text-left",
+                      isDark ? "hover:bg-white/[0.04]" : "hover:bg-slate-50 active:bg-slate-100"
+                    )}
                   >
                     <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-xl overflow-hidden flex items-center justify-center shrink-0 shadow-sm border border-slate-200 bg-white">
-                        <img src="/logo.jpg" alt="Wazn Logo" className="w-full h-full object-cover scale-[1.35]" />
+                      <div
+                        className={cn(
+                          "w-9 h-9 rounded-lg overflow-hidden flex items-center justify-center shrink-0 border",
+                          isDark ? "bg-white/[0.06] border-white/[0.08]" : "bg-slate-50 border-slate-200"
+                        )}
+                      >
+                        <img
+                          src={isDark ? "/wazn-logo-white.svg" : "/wazn-logo.svg"}
+                          alt="Wazn Logo"
+                          className="w-full h-full object-contain p-1.5"
+                        />
                       </div>
                       <div>
-                        <div className="text-sm font-bold text-slate-900">Love Wazn?</div>
-                        <div className="text-xs font-medium text-slate-500">Share with a friend</div>
+                        <div className="text-sm font-semibold text-slate-900">Love Wazn?</div>
+                        <div className="text-xs text-slate-400">Share with a friend</div>
                       </div>
                     </div>
-                    <div className="flex items-center justify-center w-8 h-8 rounded-full bg-emerald-50 text-emerald-600">
-                      <Heart size={14} className="fill-emerald-500 text-emerald-500" />
+                    <div
+                      className={cn(
+                        "flex items-center justify-center w-8 h-8 rounded-full",
+                        isDark ? "bg-emerald-500/15 text-emerald-400" : "bg-emerald-50 text-emerald-600"
+                      )}
+                    >
+                      <Heart size={14} className="fill-current" />
                     </div>
                   </a>
                 </div>
@@ -350,64 +414,101 @@ export default function ProfilePage() {
             <div className="lg:col-span-7 flex flex-col gap-6 w-full">
 
               {/* PREFERENCES */}
-              <section className="flex flex-col gap-1">
-                <h3 className="text-xs font-bold text-slate-400 tracking-widest uppercase mb-2 px-2">
+              <section className="flex flex-col gap-2">
+                <h3 className="text-[11px] font-semibold text-slate-400 tracking-wider uppercase px-1">
                   Preferences & Help
                 </h3>
-                <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+                <div
+                  className={cn(
+                    "rounded-xl border overflow-hidden flex flex-col divide-y",
+                    isDark
+                      ? "bg-[#0e0e1c] border-white/[0.08] divide-white/[0.06]"
+                      : "bg-white border-slate-200/80 shadow-xs divide-slate-100"
+                  )}
+                >
                   <button
                     type="button"
                     onClick={() => setIsTourOpen(true)}
-                    className="flex items-center justify-between p-4 border-b border-slate-100 hover:bg-slate-50 active:bg-slate-100 transition-colors text-left cursor-pointer"
+                    className={cn(
+                      "flex items-center justify-between p-4 transition-colors text-left cursor-pointer",
+                      isDark ? "hover:bg-white/[0.04]" : "hover:bg-slate-50 active:bg-slate-100"
+                    )}
                   >
-                    <div className="flex items-center gap-3 text-slate-700 font-medium">
-                      <Sparkles size={18} className="text-indigo-500" />
+                    <div className="flex items-center gap-3 text-slate-700 font-medium text-sm">
+                      <Sparkles size={17} className="text-violet-400" />
                       Guided App Tour
                     </div>
-                    <span className="text-xs font-bold text-indigo-600 bg-indigo-50 px-2.5 py-1 rounded-full border border-indigo-100">
+                    <span
+                      className={cn(
+                        "text-xs font-medium px-2.5 py-1 rounded-lg border",
+                        isDark
+                          ? "text-violet-300 bg-violet-500/15 border-violet-500/25"
+                          : "text-violet-700 bg-violet-50 border-violet-200/70"
+                      )}
+                    >
                       Replay Tour
                     </span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setShowCurrencyModal(true)}
-                    className="w-full flex items-center justify-between p-4 border-b border-slate-100 hover:bg-slate-50 transition-colors cursor-pointer"
+                    className={cn(
+                      "w-full flex items-center justify-between p-4 transition-colors cursor-pointer",
+                      isDark ? "hover:bg-white/[0.04]" : "hover:bg-slate-50"
+                    )}
                   >
-                    <div className="flex items-center gap-3 text-slate-700 font-medium">
-                      <span className="w-5 h-5 flex items-center justify-center text-slate-400">
+                    <div className="flex items-center gap-3 text-slate-700 font-medium text-sm">
+                      <span className="w-5 h-5 flex items-center justify-center text-slate-400 text-xs font-semibold">
                         {CURRENCIES.find(c => c.code === user?.currency)?.symbol || "₹"}
                       </span>
                       Currency
                     </div>
-                    <div className="flex items-center gap-1.5 text-slate-900 font-semibold text-sm">
+                    <div className="flex items-center gap-1.5 text-slate-900 font-medium text-sm">
                       {CURRENCIES.find(c => c.code === user?.currency)?.name || "Indian Rupee"}
-                      <ChevronDown size={16} className="text-slate-400" />
+                      <ChevronDown size={15} className="text-slate-400" />
                     </div>
                   </button>
-                  <div className="flex items-center justify-between p-4">
-                    <div className="flex items-center gap-3 text-slate-700 font-medium">
-                      <Palette size={18} className="text-slate-400" />
+                  <button
+                    type="button"
+                    onClick={toggleTheme}
+                    className={cn(
+                      "w-full flex items-center justify-between p-4 transition-colors cursor-pointer text-left",
+                      isDark ? "hover:bg-white/[0.04]" : "hover:bg-slate-50"
+                    )}
+                  >
+                    <div className="flex items-center gap-3 text-slate-700 font-medium text-sm">
+                      <Palette size={17} className="text-slate-400" />
                       Appearance
                     </div>
-                    <span className="text-sm font-semibold text-slate-900">
-                      System
+                    <span className="text-sm font-medium text-slate-900">
+                      {isDark ? "Dark" : "Light"}
                     </span>
-                  </div>
+                  </button>
                 </div>
               </section>
 
               {/* DATA */}
-              <section className="flex flex-col gap-1">
-                <h3 className="text-xs font-bold text-slate-400 tracking-widest uppercase mb-2 px-2">
+              <section className="flex flex-col gap-2">
+                <h3 className="text-[11px] font-semibold text-slate-400 tracking-wider uppercase px-1">
                   Data
                 </h3>
-                <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+                <div
+                  className={cn(
+                    "rounded-xl border overflow-hidden flex flex-col divide-y",
+                    isDark
+                      ? "bg-[#0e0e1c] border-white/[0.08] divide-white/[0.06]"
+                      : "bg-white border-slate-200/80 shadow-xs divide-slate-100"
+                  )}
+                >
                   <button
                     onClick={() => showToast("Export data feature coming soon")}
-                    className="flex items-center justify-between p-4 border-b border-slate-100 hover:bg-slate-50 active:bg-slate-100 transition-colors text-left"
+                    className={cn(
+                      "flex items-center justify-between p-4 transition-colors text-left cursor-pointer",
+                      isDark ? "hover:bg-white/[0.04]" : "hover:bg-slate-50 active:bg-slate-100"
+                    )}
                   >
-                    <div className="flex items-center gap-3 text-slate-700 font-medium">
-                      <Download size={18} className="text-slate-400" />
+                    <div className="flex items-center gap-3 text-slate-700 font-medium text-sm">
+                      <Download size={17} className="text-slate-400" />
                       Export Data
                     </div>
                     <span className="text-slate-400">
@@ -415,11 +516,11 @@ export default function ProfilePage() {
                     </span>
                   </button>
                   <div className="flex items-center justify-between p-4">
-                    <div className="flex items-center gap-3 text-slate-700 font-medium">
-                      <RefreshCw size={18} className="text-slate-400" />
+                    <div className="flex items-center gap-3 text-slate-700 font-medium text-sm">
+                      <RefreshCw size={17} className="text-slate-400" />
                       Sync Status
                     </div>
-                    <span className="text-sm font-semibold">
+                    <span className="text-sm font-medium">
                       {renderSyncStatus()}
                     </span>
                   </div>
@@ -427,49 +528,68 @@ export default function ProfilePage() {
               </section>
 
               {/* ADVANCED SECTION */}
-              <section className="flex flex-col gap-1">
-                <h3 className="text-xs font-bold text-slate-400 tracking-widest uppercase mb-2 px-2">
+              <section className="flex flex-col gap-2">
+                <h3 className="text-[11px] font-semibold text-slate-400 tracking-wider uppercase px-1">
                   Advanced
                 </h3>
-              <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col transition-all">
+              <div
+                className={cn(
+                  "rounded-xl border overflow-hidden flex flex-col transition-all",
+                  isDark ? "bg-[#0e0e1c] border-white/[0.08]" : "bg-white border-slate-200/80 shadow-xs"
+                )}
+              >
                 {/* Main Accordion Trigger */}
                 <button
                   onClick={() => setIsAdvancedOpen(!isAdvancedOpen)}
-                  className="flex items-center justify-between p-4 hover:bg-slate-50 active:bg-slate-100 transition-colors text-left"
+                  className={cn(
+                    "flex items-center justify-between p-4 transition-colors text-left cursor-pointer",
+                    isDark ? "hover:bg-white/[0.04]" : "hover:bg-slate-50 active:bg-slate-100"
+                  )}
                 >
                   <div className="flex items-center gap-3 text-slate-700 font-medium">
-                    <div className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
-                      <Sliders size={18} />
+                    <div
+                      className={cn(
+                        "w-8 h-8 rounded-lg flex items-center justify-center",
+                        isDark ? "bg-violet-500/15 text-violet-300" : "bg-violet-50 text-violet-600"
+                      )}
+                    >
+                      <Sliders size={16} />
                     </div>
                     <div>
                       <div className="text-sm font-semibold text-slate-900">Advanced Settings & Tools</div>
-                      <div className="text-xs text-slate-500">Multi-currency, superior categories, sync & debug</div>
+                      <div className="text-xs text-slate-400">Multi-currency, superior categories, sync & debug</div>
                     </div>
                   </div>
                   <ChevronDown
-                    size={18}
+                    size={17}
                     className={`text-slate-400 transition-transform duration-200 ${isAdvancedOpen ? "rotate-180" : ""}`}
                   />
                 </button>
 
                 {/* Expanded Drill-Down Options */}
                 {isAdvancedOpen && (
-                  <div className="flex flex-col divide-y divide-slate-100 border-t border-slate-100 bg-slate-50/50 animate-in fade-in slide-in-from-top-2 duration-200">
+                  <div
+                    className={cn(
+                      "flex flex-col divide-y border-t animate-in fade-in slide-in-from-top-2 duration-200",
+                      isDark ? "divide-white/[0.06] border-white/[0.06]" : "divide-slate-100 border-slate-100"
+                    )}
+                  >
                     {/* Option 1: Multi Currency */}
-                    <div className="flex items-center justify-between p-4 bg-white">
+                    <div className="flex items-center justify-between p-4">
                       <div className="flex items-start gap-3">
-                        <Globe size={18} className="text-indigo-500 mt-0.5" />
+                        <Globe size={17} className="text-violet-400 mt-0.5" />
                         <div>
-                          <div className="text-sm font-semibold text-slate-800">Multi Currency</div>
-                          <div className="text-xs text-slate-500">Support dynamic FX rates & multi-currency transactions</div>
+                          <div className="text-sm font-medium text-slate-800">Multi Currency</div>
+                          <div className="text-xs text-slate-400">Support dynamic FX rates & multi-currency transactions</div>
                         </div>
                       </div>
                       <button
                         type="button"
                         onClick={toggleMultiCurrency}
-                        className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                          multiCurrency ? 'bg-indigo-600' : 'bg-slate-200'
-                        }`}
+                        className={cn(
+                          "relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none",
+                          multiCurrency ? "bg-violet-600" : isDark ? "bg-white/15" : "bg-slate-200"
+                        )}
                       >
                         <span
                           className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
@@ -480,24 +600,24 @@ export default function ProfilePage() {
                     </div>
 
                     {/* Option 2: Superior Category */}
-                    <div className="flex items-center justify-between p-4 bg-white">
+                    <div className="flex items-center justify-between p-4">
                       <div className="flex items-start gap-3">
-                        <Layers size={18} className="text-indigo-500 mt-0.5" />
+                        <Layers size={17} className="text-violet-400 mt-0.5" />
                         <div>
-                          <div className="text-sm font-semibold text-slate-800 flex items-center gap-1.5">
+                          <div className="text-sm font-medium text-slate-800 flex items-center gap-1.5">
                             <span>Superior Categories</span>
                             <button
                               type="button"
                               onClick={() => setShowSuperiorInfoModal(true)}
-                              className="text-slate-400 hover:text-indigo-600 transition-colors p-0.5 rounded-full hover:bg-indigo-50 cursor-pointer inline-flex items-center"
+                              className="text-slate-400 hover:text-violet-400 transition-colors p-0.5 rounded-full cursor-pointer inline-flex items-center"
                               title="What are Superior Categories?"
                             >
                               <Info size={15} />
                             </button>
                           </div>
-                          <div className="text-xs text-slate-500">Group detailed categories into high-level categories for cleaner spending insights.</div>
+                          <div className="text-xs text-slate-400">Group detailed categories into high-level categories for cleaner spending insights.</div>
                           {superiorCategory && (
-                            <div className="text-[11px] text-indigo-600 font-medium mt-1">
+                            <div className="text-[11px] text-violet-400 font-medium mt-1">
                               Superior categories will appear in the transaction form and be used for analytics.
                             </div>
                           )}
@@ -509,9 +629,10 @@ export default function ProfilePage() {
                           setConfirmText("");
                           setShowSuperiorConfirmModal(true);
                         }}
-                        className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                          superiorCategory ? 'bg-indigo-600' : 'bg-slate-200'
-                        }`}
+                        className={cn(
+                          "relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none",
+                          superiorCategory ? "bg-violet-600" : isDark ? "bg-white/15" : "bg-slate-200"
+                        )}
                       >
                         <span
                           className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
@@ -522,20 +643,21 @@ export default function ProfilePage() {
                     </div>
 
                     {/* Option 3: Multiple Bank Accounts */}
-                    <div className="flex items-center justify-between p-4 bg-white">
+                    <div className="flex items-center justify-between p-4">
                       <div className="flex items-start gap-3">
-                        <Landmark size={18} className="text-indigo-500 mt-0.5" />
+                        <Landmark size={17} className="text-violet-400 mt-0.5" />
                         <div>
-                          <div className="text-sm font-semibold text-slate-800">Multiple Bank Accounts</div>
-                          <div className="text-xs text-slate-500">Add or deduct money from multiple bank balances</div>
+                          <div className="text-sm font-medium text-slate-800">Multiple Bank Accounts</div>
+                          <div className="text-xs text-slate-400">Add or deduct money from multiple bank balances</div>
                         </div>
                       </div>
                       <button
                         type="button"
                         onClick={toggleMultiBankAccounts}
-                        className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                          multiBankAccounts ? 'bg-indigo-600' : 'bg-slate-200'
-                        }`}
+                        className={cn(
+                          "relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none",
+                          multiBankAccounts ? "bg-violet-600" : isDark ? "bg-white/15" : "bg-slate-200"
+                        )}
                       >
                         <span
                           className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
@@ -546,37 +668,45 @@ export default function ProfilePage() {
                     </div>
 
                     {/* Option 4: Force Resync */}
-                    <div className="flex items-center justify-between p-4 bg-white">
+                    <div className="flex items-center justify-between p-4">
                       <div className="flex items-start gap-3">
-                        <RefreshCw size={18} className={`text-slate-500 mt-0.5 ${isManualSyncing ? "animate-spin" : ""}`} />
+                        <RefreshCw size={17} className={`text-slate-400 mt-0.5 ${isManualSyncing ? "animate-spin" : ""}`} />
                         <div>
-                          <div className="text-sm font-semibold text-slate-800">Force Resync Now</div>
-                          <div className="text-xs text-slate-500">Trigger immediate sync of pending transactions</div>
+                          <div className="text-sm font-medium text-slate-800">Force Resync Now</div>
+                          <div className="text-xs text-slate-400">Trigger immediate sync of pending transactions</div>
                         </div>
                       </div>
                       <button
                         onClick={handleManualSync}
                         disabled={isManualSyncing || !isOnline}
-                        className="px-3 py-1.5 text-xs font-semibold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-lg border border-indigo-100 transition-colors disabled:opacity-50"
+                        className={cn(
+                          "px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors disabled:opacity-50 cursor-pointer",
+                          isDark
+                            ? "text-violet-300 bg-violet-500/15 border-violet-500/25 hover:bg-violet-500/25"
+                            : "text-violet-700 bg-violet-50 border-violet-200/70 hover:bg-violet-100"
+                        )}
                       >
                         {isManualSyncing ? "Syncing..." : "Sync"}
                       </button>
                     </div>
 
-
-
                     {/* Option 5: Reset Local Data */}
-                    <div className="flex items-center justify-between p-4 bg-white">
+                    <div className="flex items-center justify-between p-4">
                       <div className="flex items-start gap-3">
-                        <AlertCircle size={18} className="text-rose-500 mt-0.5" />
+                        <AlertCircle size={17} className="text-rose-400 mt-0.5" />
                         <div>
-                          <div className="text-sm font-semibold text-rose-600">Reset Local Data</div>
-                          <div className="text-xs text-rose-400">Clear cached data and unsynced outbox queue</div>
+                          <div className="text-sm font-medium text-rose-500">Reset Local Data</div>
+                          <div className="text-xs text-slate-400">Clear cached data and unsynced outbox queue</div>
                         </div>
                       </div>
                       <button
                         onClick={handleClearData}
-                        className="px-3 py-1.5 text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-lg border border-rose-100 transition-colors"
+                        className={cn(
+                          "px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors cursor-pointer",
+                          isDark
+                            ? "text-rose-300 bg-rose-500/15 border-rose-500/25 hover:bg-rose-500/25"
+                            : "text-rose-600 bg-rose-50 border-rose-200/70 hover:bg-rose-100"
+                        )}
                       >
                         Reset
                       </button>
@@ -588,33 +718,48 @@ export default function ProfilePage() {
             </section>
 
             {/* ACCOUNT */}
-            <section className="flex flex-col gap-1">
-              <h3 className="text-xs font-bold text-slate-400 tracking-widest uppercase mb-2 px-2">
+            <section className="flex flex-col gap-2">
+              <h3 className="text-[11px] font-semibold text-slate-400 tracking-wider uppercase px-1">
                 Account
               </h3>
-              <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+              <div
+                className={cn(
+                  "rounded-xl border overflow-hidden flex flex-col",
+                  isDark ? "bg-[#0e0e1c] border-white/[0.08]" : "bg-white border-slate-200/80 shadow-xs"
+                )}
+              >
                 <button
                   onClick={handleSignOut}
-                  className="flex items-center justify-between p-4 hover:bg-rose-50/50 active:bg-rose-100/50 transition-colors text-left cursor-pointer group"
+                  className={cn(
+                    "flex items-center justify-between p-4 transition-colors text-left cursor-pointer group",
+                    isDark ? "hover:bg-rose-500/[0.06]" : "hover:bg-rose-50/50 active:bg-rose-100/50"
+                  )}
                 >
-                  <div className="flex items-center gap-3 text-rose-600 font-medium">
-                    <div className="w-8 h-8 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center group-hover:bg-rose-100 transition-colors">
+                  <div className="flex items-center gap-3 font-medium">
+                    <div
+                      className={cn(
+                        "w-8 h-8 rounded-lg flex items-center justify-center transition-colors",
+                        isDark
+                          ? "bg-rose-500/15 text-rose-400 group-hover:bg-rose-500/25"
+                          : "bg-rose-50 text-rose-600 group-hover:bg-rose-100"
+                      )}
+                    >
                       <LogOut size={16} />
                     </div>
                     <div>
-                      <div className="text-sm font-semibold text-rose-600">Sign Out</div>
-                      <div className="text-xs text-rose-400">Log out of your account on this device</div>
+                      <div className={cn("text-sm font-semibold", isDark ? "text-rose-400" : "text-rose-600")}>Sign Out</div>
+                      <div className="text-xs text-slate-400">Log out of your account on this device</div>
                     </div>
                   </div>
-                  <ChevronLeft size={16} className="rotate-180 text-rose-300 group-hover:text-rose-500 transition-colors" />
+                  <ChevronLeft size={16} className="rotate-180 text-rose-400/70 group-hover:text-rose-400 transition-colors" />
                 </button>
               </div>
             </section>
           </div>
 
-        </div>
+        </ContentGrid>
       </Stack>
-    </Container>
+    </PageContainer>
 
       {/* Superior Category Confirmation Modal */}
       {showSuperiorConfirmModal && (
@@ -1006,6 +1151,6 @@ export default function ProfilePage() {
           }
         }}
       />
-    </AppShell>
+    </>
   );
 }

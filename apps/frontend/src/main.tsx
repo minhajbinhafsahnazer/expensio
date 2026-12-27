@@ -29,6 +29,7 @@ import { RegisterPage } from './pages/auth/register';
 import AdminPage from './pages/admin';
 
 import { ToastProvider } from './core/providers/ToastProvider';
+import { ThemeProvider } from './core/providers/ThemeContext';
 
 const App = () => (
   <BrowserRouter>
@@ -69,7 +70,9 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
       <AuthProvider>
         <SyncProvider>
           <ToastProvider>
-            <App />
+            <ThemeProvider>
+              <App />
+            </ThemeProvider>
           </ToastProvider>
         </SyncProvider>
       </AuthProvider>

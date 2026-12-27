@@ -1,6 +1,7 @@
 import type { FastifyRequest, FastifyReply } from 'fastify';
 import { budgetsService } from './budgets.service';
 import { analyticsService } from '../analytics/analytics.service';
+import { getMonthDateStrings } from '../../common/lib/date';
 
 export const budgetsController = {
   async setBudget(
@@ -10,22 +11,8 @@ export const budgetsController = {
     const userId = request.auth.userId;
     const { monthKey, amount } = request.body;
 
-    if (!monthKey || !/^\d{4}-\d{2}$/.test(monthKey)) {
-      return reply.status(400).send({
-        success: false,
-        message: 'Invalid month format. Expected YYYY-MM'
-      });
-    }
-
-    if (typeof amount !== 'number' || amount < 0) {
-      return reply.status(400).send({
-        success: false,
-        message: 'Invalid amount. Must be a positive number.'
-      });
-    }
-
     const budget = await budgetsService.setBudget(userId, monthKey, amount);
-    
+
     return reply.status(200).send({
       success: true,
       data: budget,
@@ -39,46 +26,26 @@ export const budgetsController = {
   ) {
     const userId = request.auth.userId;
     const { month, timezone } = request.query;
-
-    if (!month || !/^\d{4}-\d{2}$/.test(month)) {
-      return reply.status(400).send({
-        success: false,
-        message: 'Invalid month format. Expected YYYY-MM'
-      });
-    }
-
     const tz = timezone || 'UTC';
-    
-    // Fetch budget limit
+
     const budget = await budgetsService.getBudget(userId, month);
     const monthlyLimit = budget ? parseFloat(budget.amount.toString()) : null;
 
-    // Fetch analytics to get total spent
-    const year = parseInt(month.split('-')[0], 10);
-    const monthNum = parseInt(month.split('-')[1], 10);
-    
-    // Calculate start and end of month in YYYY-MM-DD
-    const fromStr = `${year}-${monthNum.toString().padStart(2, '0')}-01`;
-    const lastDay = new Date(year, monthNum, 0).getDate();
-    const toStr = `${year}-${monthNum.toString().padStart(2, '0')}-${lastDay}`;
-    
-    const analytics = await analyticsService.getAnalyticsRange(userId, fromStr, toStr, tz);
+    const { from, to } = getMonthDateStrings(month);
+    const analytics = await analyticsService.getAnalyticsRange(userId, from, to, tz);
     const spent = analytics.totalSpent;
-    
-    let remaining = null;
-    if (monthlyLimit !== null) {
-      remaining = monthlyLimit - spent;
-    }
+
+    const remaining = monthlyLimit !== null ? monthlyLimit - spent : null;
 
     return reply.status(200).send({
       success: true,
       data: {
         monthKey: month,
         limit: monthlyLimit,
-        spent: spent,
-        remaining: remaining
+        spent,
+        remaining,
       },
       message: 'Budget summary retrieved successfully',
     });
-  }
+  },
 };

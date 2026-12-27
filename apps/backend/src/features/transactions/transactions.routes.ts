@@ -1,13 +1,26 @@
 import type { FastifyPluginAsync } from 'fastify';
+import { z } from 'zod';
 import { authenticate } from '../../common/middleware/authenticate.js';
+import { validate } from '../../common/middleware/validate.js';
 import * as controller from './transactions.controller.js';
 
+const bulkMappingsBodySchema = z.object({
+  mappings: z.array(
+    z.object({
+      normalizedTerm: z.string().min(1),
+      category: z.string().min(1),
+      ignored: z.boolean().optional(),
+    })
+  ),
+});
+
 const transactionsRoutes: FastifyPluginAsync = async (fastify) => {
+  fastify.addHook('preHandler', authenticate);
+
   fastify.get('/', {
     config: {
       rateLimit: { max: 100, timeWindow: '1 minute' },
     },
-    preHandler: [authenticate],
     handler: controller.getTransactions,
   });
 
@@ -15,7 +28,6 @@ const transactionsRoutes: FastifyPluginAsync = async (fastify) => {
     config: {
       rateLimit: { max: 100, timeWindow: '1 minute' },
     },
-    preHandler: [authenticate],
     handler: controller.getMonthlySummary,
   });
 
@@ -23,7 +35,6 @@ const transactionsRoutes: FastifyPluginAsync = async (fastify) => {
     config: {
       rateLimit: { max: 100, timeWindow: '1 minute' },
     },
-    preHandler: [authenticate],
     handler: controller.getNeedsReviewTransactions,
   });
 
@@ -31,7 +42,7 @@ const transactionsRoutes: FastifyPluginAsync = async (fastify) => {
     config: {
       rateLimit: { max: 20, timeWindow: '1 minute' },
     },
-    preHandler: [authenticate],
+    preHandler: [validate(bulkMappingsBodySchema)],
     handler: controller.createBulkMappings,
   });
 
@@ -39,7 +50,6 @@ const transactionsRoutes: FastifyPluginAsync = async (fastify) => {
     config: {
       rateLimit: { max: 100, timeWindow: '1 minute' },
     },
-    preHandler: [authenticate],
     handler: controller.updateTransaction,
   });
 
@@ -47,7 +57,6 @@ const transactionsRoutes: FastifyPluginAsync = async (fastify) => {
     config: {
       rateLimit: { max: 100, timeWindow: '1 minute' },
     },
-    preHandler: [authenticate],
     handler: controller.deleteTransaction,
   });
 };

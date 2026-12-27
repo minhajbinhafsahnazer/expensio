@@ -20,15 +20,38 @@
  */
 
 import { logger } from '../../common/lib/logger.js';
-import { BedrockRuntimeClient, ConverseCommand } from '@aws-sdk/client-bedrock-runtime';
+import {
+  BedrockRuntimeClient,
+  ConverseCommand,
+  type ConverseCommandOutput,
+  type ContentBlock,
+  type Message as BedrockMessage,
+  type Tool as BedrockTool,
+} from '@aws-sdk/client-bedrock-runtime';
+import type { ToolDefinition } from './tools/index.js';
+
+export type ToolCall = {
+  id: string;
+  name: string;
+  arguments: unknown;
+};
+
+export type ToolResponse =
+  | { type: 'text'; content: string }
+  | { type: 'tool_calls'; calls: ToolCall[]; providerMeta?: unknown };
 
 export interface ChatMessage {
-  role: 'system' | 'user' | 'assistant';
+  role: 'system' | 'user' | 'assistant' | 'tool';
   content: string;
+  toolCalls?: ToolCall[];
+  toolCallId?: string;
+  toolName?: string;
+  providerMeta?: unknown;
 }
 
 export interface LLMProvider {
   chat(messages: ChatMessage[]): Promise<string>;
+  chatWithTools(messages: ChatMessage[], tools: ToolDefinition[]): Promise<ToolResponse>;
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -40,6 +63,150 @@ function readEnv(...names: string[]): string | undefined {
     if (v && v.trim()) return v.trim();
   }
   return undefined;
+}
+
+function safeJsonObject(raw: string): Record<string, unknown> {
+  try {
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      return parsed as Record<string, unknown>;
+    }
+    return { result: parsed };
+  } catch {
+    return { result: raw };
+  }
+}
+
+function safeParseToolArgs(raw: unknown): unknown {
+  if (typeof raw !== 'string') return raw ?? {};
+  const trimmed = raw.trim();
+  if (!trimmed) return {};
+  try {
+    return JSON.parse(trimmed);
+  } catch {
+    return raw; // Pass raw string to executeToolCall so Zod validation returns structured error
+  }
+}
+
+/** Shared OpenAI /chat/completions tool-calling adapter for OpenAIProvider and IFMProvider. */
+async function openAICompatibleChatWithTools(params: {
+  baseUrl: string;
+  apiKey: string;
+  model: string;
+  messages: ChatMessage[];
+  tools: ToolDefinition[];
+  timeoutMs: number;
+  providerLabel: string;
+}): Promise<ToolResponse> {
+  const formattedMessages = params.messages.map((msg) => {
+    if (msg.role === 'assistant' && msg.toolCalls?.length) {
+      return {
+        role: 'assistant',
+        content: msg.content || null,
+        tool_calls: msg.toolCalls.map((tc) => ({
+          id: tc.id,
+          type: 'function',
+          function: {
+            name: tc.name,
+            arguments:
+              typeof tc.arguments === 'string'
+                ? tc.arguments
+                : JSON.stringify(tc.arguments ?? {}),
+          },
+        })),
+      };
+    }
+    if (msg.role === 'tool') {
+      return {
+        role: 'tool',
+        tool_call_id: msg.toolCallId,
+        content: msg.content,
+      };
+    }
+    return { role: msg.role, content: msg.content };
+  });
+
+  const formattedTools = params.tools.map((t) => ({
+    type: 'function',
+    function: {
+      name: t.name,
+      description: t.description,
+      parameters: t.parameters,
+    },
+  }));
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), params.timeoutMs);
+  let response: Response;
+  try {
+    response = await fetch(`${params.baseUrl}/chat/completions`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${params.apiKey}`,
+      },
+      body: JSON.stringify({
+        model: params.model,
+        messages: formattedMessages,
+        tools: formattedTools,
+        tool_choice: 'auto',
+        max_tokens: 2048,
+        temperature: 0.3,
+      }),
+      signal: controller.signal,
+    });
+  } catch (err: unknown) {
+    if (err instanceof Error && err.name === 'AbortError') {
+      throw new Error('AI provider request timed out');
+    }
+    throw new Error(`Failed to reach AI provider (${params.providerLabel})`);
+  } finally {
+    clearTimeout(timeout);
+  }
+
+  if (!response.ok) {
+    const body = await response.text().catch(() => '');
+    logger.error(`${params.providerLabel} API error: ` + response.status + ' ' + body);
+    if (response.status === 429) throw new Error('AI provider rate limit reached. Please try again.');
+    if (response.status === 401) throw new Error(`${params.providerLabel} API key is invalid or unauthorised.`);
+    throw new Error(`AI provider error (${response.status})`);
+  }
+
+  let data: {
+    choices?: {
+      finish_reason?: string;
+      message?: {
+        content?: string | null;
+        reasoning_content?: string | null;
+        tool_calls?: { id?: string; function?: { name?: string; arguments?: string } }[];
+      };
+    }[];
+  };
+  try {
+    data = await response.json();
+  } catch {
+    throw new Error('AI provider returned invalid JSON');
+  }
+
+  const choice = data?.choices?.[0];
+  const message = choice?.message;
+  if (message?.tool_calls && message.tool_calls.length > 0) {
+    const calls: ToolCall[] = message.tool_calls.map((tc, idx) => ({
+      id: tc.id || `call_${idx}_${Date.now()}`,
+      name: tc.function?.name || '',
+      arguments: safeParseToolArgs(tc.function?.arguments),
+    }));
+    return { type: 'tool_calls', calls };
+  }
+
+  const text = message?.content?.trim();
+  if (!text) {
+    logger.warning(
+      `${params.providerLabel} empty content (finish_reason=${choice?.finish_reason ?? 'unknown'}, has_reasoning=${Boolean(message?.reasoning_content)})`
+    );
+    throw new Error(`${params.providerLabel} provider returned an empty response`);
+  }
+  return { type: 'text', content: text };
 }
 
 /** Map user-supplied model names to known-valid Gemini model identifiers. */
@@ -124,6 +291,121 @@ class GeminiProvider implements LLMProvider {
     if (!text) throw new Error('AI provider returned an empty response');
     return text;
   }
+
+  async chatWithTools(messages: ChatMessage[], tools: ToolDefinition[]): Promise<ToolResponse> {
+    const systemMsg = messages.find((m) => m.role === 'system');
+    const convoMsgs = messages.filter((m) => m.role !== 'system');
+
+    const contents: { role: 'user' | 'model'; parts: Record<string, unknown>[] }[] = [];
+
+    if (systemMsg) {
+      contents.push({ role: 'user', parts: [{ text: systemMsg.content }] });
+      contents.push({ role: 'model', parts: [{ text: 'Understood.' }] });
+    }
+
+    for (let i = 0; i < convoMsgs.length; i++) {
+      const msg = convoMsgs[i];
+      if (msg.role === 'assistant' && msg.toolCalls?.length) {
+        const parts = Array.isArray(msg.providerMeta)
+          ? (msg.providerMeta as Record<string, unknown>[])
+          : msg.toolCalls.map((tc) => ({
+              functionCall: {
+                name: tc.name,
+                args: safeParseToolArgs(tc.arguments),
+              },
+            }));
+        contents.push({ role: 'model', parts });
+      } else if (msg.role === 'tool') {
+        const parts: Record<string, unknown>[] = [];
+        while (i < convoMsgs.length && convoMsgs[i].role === 'tool') {
+          const toolMsg = convoMsgs[i];
+          parts.push({
+            functionResponse: {
+              name: toolMsg.toolName || 'tool',
+              response: safeJsonObject(toolMsg.content),
+            },
+          });
+          i++;
+        }
+        i--; // Adjust for outer loop increment
+        contents.push({ role: 'user', parts });
+      } else {
+        contents.push({
+          role: msg.role === 'assistant' ? 'model' : 'user',
+          parts: [{ text: msg.content }],
+        });
+      }
+    }
+
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${this.model}:generateContent`;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 30_000);
+
+    let response: Response;
+    try {
+      response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': this.apiKey },
+        body: JSON.stringify({
+          contents,
+          tools: [
+            {
+              functionDeclarations: tools.map((t) => ({
+                name: t.name,
+                description: t.description,
+                parameters: t.parameters,
+              })),
+            },
+          ],
+          generationConfig: { maxOutputTokens: 1024, temperature: 0.3 },
+        }),
+        signal: controller.signal,
+      });
+    } catch (err: unknown) {
+      if (err instanceof Error && err.name === 'AbortError') throw new Error('AI provider request timed out');
+      throw new Error('Failed to reach AI provider');
+    } finally {
+      clearTimeout(timeout);
+    }
+
+    if (!response.ok) {
+      const body = await response.text().catch(() => '');
+      logger.error('Gemini API error: ' + response.status + ' ' + body);
+      if (response.status === 429) throw new Error('AI provider rate limit reached. Please try again.');
+      throw new Error(`AI provider error (${response.status})`);
+    }
+
+    let data: {
+      candidates?: {
+        content?: {
+          parts?: { text?: string; functionCall?: { name?: string; args?: unknown } }[];
+        };
+      }[];
+    };
+    try {
+      data = await response.json();
+    } catch {
+      throw new Error('AI provider returned invalid JSON');
+    }
+
+    const parts = data?.candidates?.[0]?.content?.parts ?? [];
+    const fnParts = parts.filter((p) => p.functionCall);
+    if (fnParts.length > 0) {
+      const calls: ToolCall[] = fnParts.map((p, idx) => ({
+        id: `gemini_call_${idx}_${Date.now()}`,
+        name: p.functionCall?.name || '',
+        arguments: p.functionCall?.args ?? {},
+      }));
+      return { type: 'tool_calls', calls, providerMeta: parts };
+    }
+
+    const text = parts
+      .map((p) => p.text ?? '')
+      .join('')
+      .trim();
+    if (!text) throw new Error('AI provider returned an empty response');
+    return { type: 'text', content: text };
+  }
 }
 
 // ─── OpenAI-compatible Implementation ────────────────────────────────────────
@@ -170,6 +452,18 @@ class OpenAIProvider implements LLMProvider {
     if (!text) throw new Error('AI provider returned an empty response');
     return text;
   }
+
+  async chatWithTools(messages: ChatMessage[], tools: ToolDefinition[]): Promise<ToolResponse> {
+    return openAICompatibleChatWithTools({
+      baseUrl: this.baseUrl,
+      apiKey: this.apiKey,
+      model: this.model,
+      messages,
+      tools,
+      timeoutMs: 30_000,
+      providerLabel: 'OpenAI',
+    });
+  }
 }
 
 // ─── IFM UAE K2 Implementation ────────────────────────────────────────────────
@@ -202,7 +496,7 @@ class IFMProvider implements LLMProvider {
         body: JSON.stringify({
           model: this.model,
           messages,
-          max_tokens: 1024,
+          max_tokens: 2048,
           temperature: 0.5,
         }),
         signal: controller.signal,
@@ -228,12 +522,26 @@ class IFMProvider implements LLMProvider {
     if (!text) throw new Error('IFM provider returned an empty response');
     return text;
   }
+
+  async chatWithTools(messages: ChatMessage[], tools: ToolDefinition[]): Promise<ToolResponse> {
+    return openAICompatibleChatWithTools({
+      baseUrl: this.baseUrl,
+      apiKey: this.apiKey,
+      model: this.model,
+      messages,
+      tools,
+      timeoutMs: 60_000,
+      providerLabel: 'IFM',
+    });
+  }
 }
 
 // ─── AWS Bedrock Implementation ────────────────────────────────────────────────
 
 class BedrockProvider implements LLMProvider {
-  private readonly client: BedrockRuntimeClient;
+  private readonly client: BedrockRuntimeClient & {
+    send(command: ConverseCommand): Promise<ConverseCommandOutput>;
+  };
   private readonly modelId: string;
 
   constructor(modelOverride?: string) {
@@ -241,7 +549,9 @@ class BedrockProvider implements LLMProvider {
     // The SDK automatically picks up AWS_REGION, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY from env
     this.client = new BedrockRuntimeClient({
       region: readEnv('AWS_REGION') ?? 'us-east-1'
-    });
+    }) as BedrockRuntimeClient & {
+      send(command: ConverseCommand): Promise<ConverseCommandOutput>;
+    };
     logger.info(`BedrockProvider initialised with model: ${this.modelId}`);
   }
 
@@ -276,6 +586,89 @@ class BedrockProvider implements LLMProvider {
 
       if (!text) throw new Error('Bedrock provider returned an empty response');
       return text;
+    } catch (error: any) {
+      logger.error('Bedrock API error: ' + error.message);
+      throw new Error('Failed to reach AI provider (Bedrock)');
+    }
+  }
+
+  async chatWithTools(messages: ChatMessage[], tools: ToolDefinition[]): Promise<ToolResponse> {
+    let systemText = '';
+    const formattedMessages: BedrockMessage[] = [];
+
+    for (let i = 0; i < messages.length; i++) {
+      const msg = messages[i];
+      if (msg.role === 'system') {
+        systemText += msg.content + '\n';
+      } else if (msg.role === 'assistant' && msg.toolCalls?.length) {
+        const content: ContentBlock[] = msg.toolCalls.map((tc) => ({
+          toolUse: {
+            toolUseId: tc.id,
+            name: tc.name,
+            input: (tc.arguments && typeof tc.arguments === 'object' && !Array.isArray(tc.arguments)
+              ? tc.arguments
+              : {}) as Record<string, any>,
+          },
+        }));
+        formattedMessages.push({ role: 'assistant', content });
+      } else if (msg.role === 'tool') {
+        const content: ContentBlock[] = [];
+        while (i < messages.length && messages[i].role === 'tool') {
+          const toolMsg = messages[i];
+          content.push({
+            toolResult: {
+              toolUseId: toolMsg.toolCallId || '',
+              content: [{ json: safeJsonObject(toolMsg.content) as any }],
+            },
+          });
+          i++;
+        }
+        i--;
+        formattedMessages.push({ role: 'user', content });
+      } else {
+        formattedMessages.push({
+          role: msg.role === 'assistant' ? 'assistant' : 'user',
+          content: [{ text: msg.content }],
+        });
+      }
+    }
+
+    const bedrockTools: BedrockTool[] = tools.map((t) => ({
+      toolSpec: {
+        name: t.name,
+        description: t.description,
+        inputSchema: { json: t.parameters as any },
+      },
+    }));
+
+    try {
+      const command = new ConverseCommand({
+        modelId: this.modelId,
+        messages: formattedMessages,
+        system: systemText.trim() ? [{ text: systemText.trim() }] : undefined,
+        toolConfig: { tools: bedrockTools },
+        inferenceConfig: { maxTokens: 1024, temperature: 0.3 },
+      });
+
+      const response = await this.client.send(command);
+      const contentBlocks = response.output?.message?.content ?? [];
+      const toolUseBlocks = contentBlocks.filter((b) => b.toolUse);
+
+      if (toolUseBlocks.length > 0) {
+        const calls: ToolCall[] = toolUseBlocks.map((b, idx) => ({
+          id: b.toolUse?.toolUseId || `bedrock_call_${idx}_${Date.now()}`,
+          name: b.toolUse?.name || '',
+          arguments: b.toolUse?.input ?? {},
+        }));
+        return { type: 'tool_calls', calls };
+      }
+
+      const text = contentBlocks
+        .map((b) => b.text ?? '')
+        .join('')
+        .trim();
+      if (!text) throw new Error('Bedrock provider returned an empty response');
+      return { type: 'text', content: text };
     } catch (error: any) {
       logger.error('Bedrock API error: ' + error.message);
       throw new Error('Failed to reach AI provider (Bedrock)');

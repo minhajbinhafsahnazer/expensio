@@ -1,4 +1,5 @@
 import React, { useEffect } from "react";
+import { createPortal } from "react-dom";
 import { cn } from "../utils";
 
 export interface CaptureSheetProps {
@@ -39,11 +40,11 @@ export const CaptureSheet: React.FC<CaptureSheetProps> = ({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isOpen, onClose]);
 
-  if (!isOpen) {
+  if (!isOpen || typeof document === "undefined") {
     return null;
   }
 
-  return (
+  return createPortal(
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 select-none"
       style={{
@@ -81,8 +82,7 @@ export const CaptureSheet: React.FC<CaptureSheetProps> = ({
         aria-label={typeof title === "string" ? title : "Capture Sheet"}
         style={{
           borderRadius: "14px",
-          margin: "auto",
-          maxHeight: "80vh",
+          maxHeight: "min(90vh, 720px)",
         }}
         className={cn(
           "relative z-50 w-full max-w-[340px] sm:max-w-md bg-white border border-slate-200 shadow-2xl p-3 sm:p-5 flex flex-col gap-2 transition-all duration-150 animate-in zoom-in-95 fade-in overflow-y-auto selection:bg-slate-900 selection:text-white",
@@ -107,6 +107,7 @@ export const CaptureSheet: React.FC<CaptureSheetProps> = ({
         {/* Modal Content (CurrencyField, Quick Choices, Receipt Cart) */}
         <div className="flex flex-col gap-4">{children}</div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };

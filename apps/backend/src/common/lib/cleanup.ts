@@ -34,11 +34,14 @@ async function runCleanup(): Promise<void> {
 /**
  * Start the background cleanup job.
  * Runs immediately on startup, then every 24 hours.
+ * Returns a stop() handle so graceful shutdown can clear the interval.
  */
-export function startCleanupJob(): void {
+export function startCleanupJob(): () => void {
   // Run once immediately so we clean up on every deploy/restart,
   // then schedule the repeating interval.
   void runCleanup();
-  setInterval(() => { void runCleanup(); }, TWENTY_FOUR_HOURS_MS);
+  const timer = setInterval(() => { void runCleanup(); }, TWENTY_FOUR_HOURS_MS);
+  timer.unref();
   logger.info('[cleanup] Scheduled: refresh token pruning every 24h');
+  return () => clearInterval(timer);
 }

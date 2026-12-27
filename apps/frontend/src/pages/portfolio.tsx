@@ -5,11 +5,15 @@ import { useAuth } from "../core/providers/AuthContext";
 import { CURRENCIES } from "../constants/currencies";
 import { formatCurrency } from "../utils/currency";
 import { useToast } from "../core/providers/ToastProvider";
-import { DesktopHeader } from "../components/layout/DesktopHeader";
+import { useDesktopTheme } from "../core/providers/ThemeContext";
+import { PageUtilityActions } from "../components/layout/PageUtilityActions";
 
 import {
-  AppShell,
   Container,
+  PageContainer,
+  PageHeader,
+  ContentGrid,
+  EmptyState,
   Stack,
   BottomNav,
   GoalCardSkeleton,
@@ -76,6 +80,8 @@ const formatCompactAmount = (amount: number | string | undefined | null) => {
 export const PortfolioPage: React.FC = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { theme } = useDesktopTheme();
+  const isDark = theme === "dark";
   
   const userCurrency = user?.currency || "INR";
   const userCurrencySymbol = CURRENCIES.find(c => c.code === userCurrency)?.symbol || "â‚¹";
@@ -320,11 +326,11 @@ export const PortfolioPage: React.FC = () => {
           type: "income",
         });
 
-        showToast(`Deducted ${formatCurrency(numAmt, userCurrency)} â€” added to your balance.`);
+        showToast(`Deducted ${formatCurrency(numAmt, userCurrency)} — added to your balance.`);
       } else {
         // addToBalance = FALSE (default):
         //   Goal decreases by X.
-        //   Available balance does NOT increase â€” money is spent, not recovered.
+        //   Available balance does NOT increase — money is spent, not recovered.
         //   Record as Expense -X so spending history reflects the outflow.
         const txCategory = `Goal Expense: ${depositGoalTitle}`;
 
@@ -352,7 +358,7 @@ export const PortfolioPage: React.FC = () => {
           type: "expense",
         });
 
-        showToast(`Deducted ${formatCurrency(numAmt, userCurrency)} â€” recorded as an expense.`);
+        showToast(`Deducted ${formatCurrency(numAmt, userCurrency)} — recorded as an expense.`);
       }
     } else {
       showToast(`Added ${formatCurrency(numAmt, userCurrency)} to "${depositGoalTitle}"!`);
@@ -452,11 +458,7 @@ export const PortfolioPage: React.FC = () => {
   };
 
   return (
-    <AppShell className="min-h-screen pb-32 bg-white text-slate-900 selection:bg-slate-900 selection:text-white">
-
-      {/* Desktop Navigation Bar */}
-      <DesktopHeader />
-
+    <>
       {/* Header (Mobile Only) */}
       <header className="md:hidden sticky top-0 z-40 bg-white/90 backdrop-blur-xl border-b border-slate-200/80 pt-safe-header">
         <Container size="md" className="h-16 flex items-center justify-between px-4">
@@ -476,536 +478,699 @@ export const PortfolioPage: React.FC = () => {
           </div>
 
           <div className="w-9 h-9 rounded-xl border border-slate-200/80 flex items-center justify-center overflow-hidden shrink-0">
-            <img src="/logo.jpg" alt="Wazn Logo" className="w-full h-full object-cover scale-[1.35]" />
+            <img src="/wazn-logo.svg" alt="Wazn Logo" className="w-full h-full object-contain p-1" />
           </div>
         </Container>
       </header>
 
       {/* Main Content */}
-      <Container size="2xl" className="pt-4 md:pt-8 px-4 max-w-md md:max-w-3xl lg:max-w-7xl">
+      <PageContainer>
         <Stack gap={6}>
-          
+          <PageHeader
+            title="Portfolio & Goals"
+            subtitle="Savings targets, investments, and personal IOUs."
+            actions={<PageUtilityActions />}
+            className="hidden md:flex"
+          />
+
           {/* Responsive 2-Column Grid on Desktop */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-stretch w-full">
+          <ContentGrid preset="6-6" align="stretch">
             
             {/* Column 1: Financial Goals */}
             <div className="w-full">
-              {/* ==================== 1. FINANCIAL GOALS (Refined Premium Dark Design) ==================== */}
-              <section className="relative bg-gradient-to-b from-slate-900 via-slate-950 to-slate-950 border border-slate-800/80 rounded-3xl p-5 sm:p-6 flex flex-col gap-6 shadow-2xl h-full">
-            {/* Ambient glow effects */}
-            <div className="absolute inset-0 overflow-hidden rounded-3xl pointer-events-none z-0">
-              <div className="absolute top-0 right-0 w-72 h-72 bg-indigo-500/10 rounded-full blur-3xl -translate-y-1/2 translate-x-1/3 pointer-events-none" />
-              <div className="absolute bottom-0 left-0 w-56 h-56 bg-rose-500/10 rounded-full blur-3xl translate-y-1/2 -translate-x-1/3 pointer-events-none" />
-            </div>
-
-            {/* Top Summary Header Area */}
-            <div className="flex flex-col gap-3 pb-5 border-b border-slate-800/80 relative z-30">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <h3 className="text-base font-semibold text-white tracking-tight">
-                    Financial Goals
-                  </h3>
-                  <SectionInfoModal
-                    content={{
-                      title: "Savings Goals & Milestones",
-                      subtitle: "Target-driven financial discipline",
-                      badge: "Goals",
-                      description: "Set target savings limits (e.g. Emergency Fund, Vacation) and log deposit progress in real time.",
-                    }}
-                    theme="dark"
-                    tourStepId="portfolio-goals"
-                    align="left"
-                  />
-                </div>
-                <button
-                  type="button"
-                  onClick={handleOpenNewGoal}
-                  className="px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/15 border border-white/10 text-white text-xs font-semibold transition-all duration-150 active:scale-[0.98] cursor-pointer flex items-center gap-1.5 backdrop-blur-md shadow-xs"
-                >
-                  <Plus size={14} className="text-slate-300" />
-                  <span>Add Goal</span>
-                </button>
-              </div>
-
-              {/* Summary Amount & Subtitle */}
-              <div className="flex flex-col gap-1 mt-1">
-                <div className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight flex items-baseline gap-1.5 tabular-nums">
-                  <span className="text-xl sm:text-2xl font-semibold text-slate-400">{userCurrencySymbol}</span>
-                  <span>{totalSavedAcrossGoals.toLocaleString("en-IN")}</span>
-                </div>
-                <span className="text-xs sm:text-sm text-slate-400 font-medium">
-                  {overallGoalProgressPct.toFixed(0)}% of {formatCurrency(totalTargetAcrossGoals, userCurrency)} saved
-                </span>
-              </div>
-
-              {/* Overall Progress Bar */}
-              <div className="w-full h-2 bg-slate-800/80 rounded-full overflow-hidden mt-1.5 p-[1px] shadow-inner border border-white/5">
-                <motion.div
-                  initial={{ width: 0 }}
-                  animate={{ width: `${overallGoalProgressPct}%` }}
-                  transition={{ duration: 1, ease: "easeOut" }}
-                  className="h-full bg-gradient-to-r from-indigo-500 to-violet-500 rounded-full shadow-[0_0_12px_rgba(99,102,241,0.6)]"
-                />
-              </div>
-            </div>
-
-            {/* Individual Goal List Items */}
-            <div className="flex flex-col gap-4">
-              {isLoadingGoals ? (
-                <div className="flex flex-col gap-3">
-                  <GoalCardSkeleton />
-                  <GoalCardSkeleton />
-                </div>
-              ) : goals.length === 0 ? (
-                <div className="py-8 text-center text-xs text-slate-400 font-normal">
-                  No financial goals created yet. Click "+ Add Goal" to start saving.
-                </div>
-              ) : (
-                [...goals].sort((a, b) => {
-                  const pw = { high: 3, medium: 2, low: 1 };
-                  return (pw[b.priority || 'medium'] || 0) - (pw[a.priority || 'medium'] || 0);
-                }).map((g) => {
-                  const currentAmount = parseFloat(g.currentAmount);
-                  const targetAmount = parseFloat(g.targetAmount);
-                  const progressPct = Math.min(100, (currentAmount / targetAmount) * 100);
-                  const remaining = Math.max(0, targetAmount - currentAmount);
-
-                  const isGoalOnTrack = (() => {
-                    if (!g.targetDate || !g.createdAt) return null;
-                    const start = new Date(g.createdAt).getTime();
-                    const end = new Date(g.targetDate).getTime();
-                    const now = Date.now();
-                    
-                    if (end > start) {
-                      const totalDuration = end - start;
-                      const timeElapsed = now - start;
-                      const clampedElapsed = Math.max(0, Math.min(timeElapsed, totalDuration));
-                      const expectedProgressPct = (clampedElapsed / totalDuration) * 100;
-                      
-                      return progressPct >= expectedProgressPct;
-                    }
-                    return null;
-                  })();
-
-                  return (
-                    <div
-                      key={g.id}
-                      className={cn(
-                        "group flex flex-col gap-3.5 p-4 sm:p-5 rounded-2xl border transition-all duration-200 relative z-10 backdrop-blur-md",
-                        g.color === "blue" ? "bg-gradient-to-b from-blue-500/[0.08] via-blue-500/[0.03] to-transparent border-blue-500/25 hover:border-blue-500/40 shadow-[0_4px_24px_-6px_rgba(59,130,246,0.12)]" :
-                        g.color === "teal" ? "bg-gradient-to-b from-teal-500/[0.08] via-teal-500/[0.03] to-transparent border-teal-500/25 hover:border-teal-500/40 shadow-[0_4px_24px_-6px_rgba(20,184,166,0.12)]" :
-                        g.color === "green" ? "bg-gradient-to-b from-emerald-500/[0.08] via-emerald-500/[0.03] to-transparent border-emerald-500/25 hover:border-emerald-500/40 shadow-[0_4px_24px_-6px_rgba(16,185,129,0.12)]" :
-                        g.color === "purple" ? "bg-gradient-to-b from-purple-500/[0.08] via-purple-500/[0.03] to-transparent border-purple-500/25 hover:border-purple-500/40 shadow-[0_4px_24px_-6px_rgba(168,85,247,0.12)]" :
-                        g.color === "pink" ? "bg-gradient-to-b from-pink-500/[0.08] via-pink-500/[0.03] to-transparent border-pink-500/25 hover:border-pink-500/40 shadow-[0_4px_24px_-6px_rgba(236,72,153,0.12)]" :
-                        g.color === "orange" ? "bg-gradient-to-b from-orange-500/[0.08] via-orange-500/[0.03] to-transparent border-orange-500/25 hover:border-orange-500/40 shadow-[0_4px_24px_-6px_rgba(249,115,22,0.12)]" :
-                        "bg-white/5 border-white/10 hover:border-white/20 hover:bg-white/10"
-                      )}
-                    >
-                      {/* Top Row: Status Badges on Left, Action Controls on Right */}
-                      <div className="flex items-center justify-between gap-2 flex-wrap">
-                        {/* Left: Priority & Pace Badges */}
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          {/* Priority Pill */}
-                          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-black/35 rounded-full border border-white/10 backdrop-blur-sm">
-                            <span className={cn(
-                              "w-1.5 h-1.5 rounded-full shadow-xs",
-                              g.priority === 'low' ? 'bg-emerald-400' : g.priority === 'high' ? 'bg-rose-400' : 'bg-amber-400'
-                            )} />
-                            <span className="text-[10px] uppercase font-bold text-slate-200 tracking-wider">
-                              {g.priority || 'Medium'}
-                            </span>
-                          </div>
-
-                          {/* Pace Status Pill */}
-                          {isGoalOnTrack !== null && (
-                            <span className={cn(
-                              "text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full border backdrop-blur-sm",
-                              isGoalOnTrack 
-                                ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30" 
-                                : "bg-rose-500/15 text-rose-300 border-rose-500/30"
-                            )}>
-                              {isGoalOnTrack ? "On Track" : "Behind Schedule"}
-                            </span>
-                          )}
-                        </div>
-
-                        {/* Actions Row: Manage on Left, Edit & Delete on Far Right */}
-                        <div className="flex items-center justify-between gap-2 w-full sm:w-auto sm:justify-end">
-                          <button
-                            type="button"
-                            onClick={() => handleOpenDeposit(g.id, g.title)}
-                            className={cn(
-                              "h-6 sm:h-7 px-3 rounded-full text-[10px] sm:text-[11px] font-bold uppercase tracking-wider transition-all duration-150 active:scale-[0.98] cursor-pointer flex items-center gap-1.5 shadow-xs border shrink-0",
-                              g.color === "blue" ? "bg-blue-500/15 text-blue-300 border-blue-500/30 hover:bg-blue-500/25" :
-                              g.color === "teal" ? "bg-teal-500/15 text-teal-300 border-teal-500/30 hover:bg-teal-500/25" :
-                              g.color === "green" ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30 hover:bg-emerald-500/25" :
-                              g.color === "purple" ? "bg-purple-500/15 text-purple-300 border-purple-500/30 hover:bg-purple-500/25" :
-                              g.color === "pink" ? "bg-pink-500/15 text-pink-300 border-pink-500/30 hover:bg-pink-500/25" :
-                              g.color === "orange" ? "bg-orange-500/15 text-orange-300 border-orange-500/30 hover:bg-orange-500/25" : 
-                              "bg-blue-500/15 text-blue-300 border-blue-500/30 hover:bg-blue-500/25"
-                            )}
-                          >
-                            <ArrowUpDown size={11} className="text-current" />
-                            <span>Manage</span>
-                          </button>
-
-                          {/* Edit & Delete Action Icons pushed to Far Right */}
-                          <div className="flex items-center gap-1 bg-black/30 p-1 rounded-full border border-white/10 backdrop-blur-md ml-auto">
-                            <button
-                              type="button"
-                              onClick={() => handleOpenEditGoal(g)}
-                              aria-label="Edit Goal"
-                              className="w-6 h-6 sm:w-7 sm:h-7 rounded-full hover:bg-white/15 text-slate-400 hover:text-white transition-colors flex items-center justify-center cursor-pointer"
-                            >
-                              <Pencil size={12} />
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteGoal(g.id, g.title)}
-                              aria-label="Delete Goal"
-                              className="w-6 h-6 sm:w-7 sm:h-7 rounded-full hover:bg-rose-500/20 text-slate-400 hover:text-rose-300 transition-colors flex items-center justify-center cursor-pointer"
-                            >
-                              <Trash2 size={12} />
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Goal Title */}
-                      <h4 className="text-base sm:text-lg font-bold text-white tracking-tight leading-snug">
-                        {g.title}
-                      </h4>
-
-                      {/* Amount & Percentage Row */}
-                      <div className="flex items-baseline justify-between">
-                        <div className="flex items-baseline gap-1 text-white font-bold text-base sm:text-lg tracking-tight tabular-nums">
-                          <span>{formatCurrency(currentAmount, userCurrency)}</span>
-                          <span className="text-xs font-normal text-slate-400">/ {formatCurrency(targetAmount, userCurrency)}</span>
-                        </div>
-                        <span className="font-extrabold text-sm sm:text-base tabular-nums text-white">
-                          {progressPct.toFixed(0)}%
-                        </span>
-                      </div>
-
-                      {/* Progress Bar */}
-                      <div className={cn(
-                        "w-full h-2 rounded-full overflow-hidden p-[1px] shadow-inner",
-                        g.color === "blue" ? "bg-blue-950/60 border border-blue-500/20" :
-                        g.color === "teal" ? "bg-teal-950/60 border border-teal-500/20" :
-                        g.color === "green" ? "bg-emerald-950/60 border border-emerald-500/20" :
-                        g.color === "purple" ? "bg-purple-950/60 border border-purple-500/20" :
-                        g.color === "pink" ? "bg-pink-950/60 border border-pink-500/20" :
-                        g.color === "orange" ? "bg-orange-950/60 border border-orange-500/20" : "bg-blue-950/60 border border-blue-500/20"
-                      )}>
-                        <motion.div
-                          initial={{ width: 0 }}
-                          animate={{ width: `${progressPct}%` }}
-                          transition={{ duration: 1, ease: "easeOut", delay: 0.1 }}
-                          className={cn(
-                            "h-full rounded-full",
-                            g.color === "blue" ? "bg-gradient-to-r from-blue-500 to-cyan-400 shadow-[0_0_10px_rgba(96,165,250,0.6)]" :
-                            g.color === "teal" ? "bg-gradient-to-r from-teal-500 to-emerald-400 shadow-[0_0_10px_rgba(45,212,191,0.6)]" :
-                            g.color === "green" ? "bg-gradient-to-r from-emerald-500 to-teal-400 shadow-[0_0_10px_rgba(52,211,153,0.6)]" :
-                            g.color === "purple" ? "bg-gradient-to-r from-purple-500 to-indigo-400 shadow-[0_0_10px_rgba(192,132,252,0.6)]" :
-                            g.color === "pink" ? "bg-gradient-to-r from-pink-500 to-rose-400 shadow-[0_0_10px_rgba(244,114,182,0.6)]" :
-                            g.color === "orange" ? "bg-gradient-to-r from-orange-500 to-amber-400 shadow-[0_0_10px_rgba(251,146,60,0.6)]" : "bg-gradient-to-r from-blue-500 to-cyan-400 shadow-[0_0_10px_rgba(96,165,250,0.6)]"
-                          )}
-                        />
-                      </div>
-
-                      {/* Structured Footer: Remaining, Target & Time Left */}
-                      <div className="bg-black/25 rounded-xl p-3 border border-white/5 flex flex-col gap-2 backdrop-blur-xs">
-                        <div className="flex items-center justify-between text-xs text-slate-400 font-medium flex-wrap gap-1">
-                          <span>
-                            <strong className="text-slate-200 font-semibold">{formatCurrency(remaining, userCurrency)}</strong> remaining
-                          </span>
-                          {g.targetDate && (
-                            <span>Target: <strong className="text-slate-200 font-semibold">{formatGoalDate(g.targetDate)}</strong></span>
-                          )}
-                        </div>
-
-                        {g.targetDate && (
-                          <div className="flex items-center justify-between text-xs pt-2 border-t border-white/5">
-                            <span className="text-slate-400 font-medium">Time Left</span>
-                            <span className="text-slate-200 font-semibold text-right tabular-nums">
-                              {(() => {
-                                const end = new Date(g.targetDate);
-                                const now = new Date();
-                                if (end <= now) return "Time is up";
-                                
-                                let months = (end.getFullYear() - now.getFullYear()) * 12 + (end.getMonth() - now.getMonth());
-                                let days = end.getDate() - now.getDate();
-                                if (days < 0) {
-                                  months -= 1;
-                                  const prevMonth = new Date(end.getFullYear(), end.getMonth(), 0);
-                                  days += prevMonth.getDate();
-                                }
-                                
-                                const parts = [];
-                                if (months > 0) parts.push(`${months} month${months !== 1 ? 's' : ''}`);
-                                if (days > 0 || months === 0) parts.push(`${days} day${days !== 1 ? 's' : ''}`);
-                                
-                                return parts.join(' ') + " left";
-                              })()}
-                            </span>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-          </section>
-        </div>
-
-        {/* Column 2: Debt & Loan Tracker */}
-        <div className="w-full">
-          {/* ==================== 3. DEBT & LOAN TRACKER (Refined Modern Design) ==================== */}
-          <section className="bg-white border border-slate-200/80 rounded-3xl p-5 sm:p-6 flex flex-col gap-5 shadow-xs hover:shadow-sm transition-shadow h-full">
-            {/* Header + Add Record Button */}
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <h3 className="text-base font-semibold text-slate-900 tracking-tight whitespace-nowrap">
-                  Debt Tracker
-                </h3>
-                <SectionInfoModal
-                  content={{
-                    title: "Debt & IOU Tracker",
-                    subtitle: "Manage money lent and borrowed",
-                    badge: "Debts",
-                    description: "Keep track of personal loans, shared expenses, and IOUs. Log incoming repayments or settled balances easily.",
-                  }}
-                  align="left"
-                />
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setIsAddDebtOpen(true)}
-                className="px-3.5 py-1.5 rounded-full bg-slate-900 hover:bg-slate-800 text-white shadow-xs text-xs font-semibold transition-all duration-150 active:scale-[0.98] cursor-pointer flex items-center gap-1.5"
+              <section
+                className={cn(
+                  "h-full rounded-xl border p-5 sm:p-6 flex flex-col gap-5 transition-colors",
+                  isDark
+                    ? "bg-[#0e0e1c] border-white/[0.08]"
+                    : "bg-white border-slate-200/80 shadow-xs"
+                )}
               >
-                <Plus size={14} className="text-white" />
-                <span>Add Record</span>
-              </button>
-            </div>
-
-            {/* Summary Metric Tiles */}
-            <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
-              {/* To Collect */}
-              <div className="bg-emerald-50/60 hover:bg-emerald-50/90 border border-emerald-100/80 rounded-2xl p-2.5 sm:p-3 flex flex-col items-center text-center transition-colors">
-                <span className="text-[10px] font-bold text-emerald-800/80 uppercase tracking-wider">
-                  To Collect
-                </span>
-                <span className="text-base sm:text-lg font-bold text-emerald-600 tracking-tight tabular-nums mt-0.5">
-                  {formatCompactAmount(totalLent)}
-                </span>
-              </div>
-
-              {/* To Pay */}
-              <div className="bg-rose-50/60 hover:bg-rose-50/90 border border-rose-100/80 rounded-2xl p-2.5 sm:p-3 flex flex-col items-center text-center transition-colors">
-                <span className="text-[10px] font-bold text-rose-800/80 uppercase tracking-wider">
-                  To Pay
-                </span>
-                <span className="text-base sm:text-lg font-bold text-rose-600 tracking-tight tabular-nums mt-0.5">
-                  {formatCompactAmount(totalBorrowed)}
-                </span>
-              </div>
-
-              {/* Balance */}
-              <div className="bg-slate-50/90 hover:bg-slate-100/80 border border-slate-200/60 rounded-2xl p-2.5 sm:p-3 flex flex-col items-center text-center transition-colors">
-                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
-                  Balance
-                </span>
-                <span
+                {/* Header & Summary */}
+                <div
                   className={cn(
-                    "text-base sm:text-lg font-bold tracking-tight tabular-nums mt-0.5",
-                    netDebtPosition > 0 ? "text-emerald-600" : netDebtPosition < 0 ? "text-rose-600" : "text-slate-900"
+                    "flex flex-col gap-4 pb-5 border-b",
+                    isDark ? "border-white/[0.07]" : "border-slate-100"
                   )}
                 >
-                  {netDebtPosition >= 0 ? "+" : ""}{formatCompactAmount(netDebtPosition)}
-                </span>
-              </div>
-            </div>
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2">
+                      <h2
+                        className={cn(
+                          "text-[15px] font-semibold tracking-tight",
+                          isDark ? "text-white" : "text-slate-900"
+                        )}
+                      >
+                        Financial Goals
+                      </h2>
+                      <SectionInfoModal
+                        content={{
+                          title: "Savings Goals & Milestones",
+                          subtitle: "Target-driven financial discipline",
+                          badge: "Goals",
+                          description:
+                            "Set target savings limits (e.g. Emergency Fund, Vacation) and log deposit progress in real time.",
+                        }}
+                        theme={isDark ? "dark" : "light"}
+                        tourStepId="portfolio-goals"
+                        align="left"
+                      />
+                    </div>
 
-            {/* Filter Segmented Control & Currency Indicator */}
-            <div className="flex items-center justify-between gap-2 overflow-x-auto no-scrollbar pt-1 border-b border-slate-100 pb-3">
-              <div className="inline-flex p-1 bg-slate-100/90 rounded-xl">
-                {(["all", "lent", "borrowed"] as const).map((tab) => (
-                  <button
-                    key={tab}
-                    type="button"
-                    onClick={() => setDebtFilter(tab)}
+                    <button
+                      type="button"
+                      onClick={handleOpenNewGoal}
+                      className="px-3 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold transition-colors active:scale-[0.98] cursor-pointer flex items-center gap-1.5"
+                    >
+                      <Plus size={14} />
+                      <span>Add Goal</span>
+                    </button>
+                  </div>
+
+                  {/* Hero Saved Readout */}
+                  <div className="flex items-baseline justify-between gap-3 flex-wrap">
+                    <div className="flex items-baseline gap-1.5 tabular-nums">
+                      <span
+                        className={cn(
+                          "text-sm font-medium",
+                          isDark ? "text-slate-400" : "text-slate-500"
+                        )}
+                      >
+                        {userCurrencySymbol}
+                      </span>
+                      <span
+                        className={cn(
+                          "text-3xl font-bold tracking-tight",
+                          isDark ? "text-white" : "text-slate-900"
+                        )}
+                      >
+                        {totalSavedAcrossGoals.toLocaleString("en-IN")}
+                      </span>
+                    </div>
+                    <span
+                      className={cn(
+                        "text-xs font-medium tabular-nums",
+                        isDark ? "text-slate-400" : "text-slate-500"
+                      )}
+                    >
+                      {overallGoalProgressPct.toFixed(0)}% of {formatCurrency(totalTargetAcrossGoals, userCurrency)} saved
+                    </span>
+                  </div>
+
+                  {/* Clean Overall Progress Bar */}
+                  <div
                     className={cn(
-                      "px-2.5 sm:px-3 py-1 text-xs font-semibold rounded-lg transition-all duration-150 cursor-pointer whitespace-nowrap",
-                      debtFilter === tab
-                        ? "bg-white text-slate-900 shadow-xs"
-                        : "text-slate-500 hover:text-slate-800"
+                      "w-full h-1.5 rounded-full overflow-hidden",
+                      isDark ? "bg-white/[0.07]" : "bg-slate-100"
                     )}
                   >
-                    {tab === "all" ? "All" : tab === "lent" ? "To Collect" : "To Pay"}
-                  </button>
-                ))}
-              </div>
+                    <motion.div
+                      initial={{ width: 0 }}
+                      animate={{ width: `${overallGoalProgressPct}%` }}
+                      transition={{ duration: 0.7, ease: "easeOut" }}
+                      className="h-full bg-violet-600 rounded-full"
+                    />
+                  </div>
+                </div>
 
-              <span className="text-[10px] uppercase tracking-wider font-semibold text-slate-500 bg-slate-100/80 border border-slate-200/50 px-2.5 py-1 rounded-lg shrink-0">
-                Amounts in {userCurrencySymbol}
-              </span>
+                {/* Individual Goal Rows */}
+                <div className="flex flex-col gap-3">
+                  {isLoadingGoals ? (
+                    <div className="flex flex-col gap-3">
+                      <GoalCardSkeleton />
+                      <GoalCardSkeleton />
+                    </div>
+                  ) : goals.length === 0 ? (
+                    <div className="py-6 text-center text-xs text-slate-400">
+                      No financial goals created yet. Click &ldquo;+ Add Goal&rdquo; to start saving.
+                    </div>
+                  ) : (
+                    [...goals]
+                      .sort((a, b) => {
+                        const pw = { high: 3, medium: 2, low: 1 };
+                        return (pw[b.priority || "medium"] || 0) - (pw[a.priority || "medium"] || 0);
+                      })
+                      .map((g) => {
+                        const currentAmount = parseFloat(g.currentAmount);
+                        const targetAmount = parseFloat(g.targetAmount);
+                        const progressPct = Math.min(100, (currentAmount / targetAmount) * 100);
+                        const remaining = Math.max(0, targetAmount - currentAmount);
+
+                        const isGoalOnTrack = (() => {
+                          if (!g.targetDate || !g.createdAt) return null;
+                          const start = new Date(g.createdAt).getTime();
+                          const end = new Date(g.targetDate).getTime();
+                          const now = Date.now();
+                          if (end > start) {
+                            const totalDuration = end - start;
+                            const clampedElapsed = Math.max(0, Math.min(now - start, totalDuration));
+                            return progressPct >= (clampedElapsed / totalDuration) * 100;
+                          }
+                          return null;
+                        })();
+
+                        const dotColor =
+                          g.color === "green"
+                            ? "bg-emerald-500"
+                            : g.color === "teal"
+                            ? "bg-teal-500"
+                            : g.color === "pink"
+                            ? "bg-rose-500"
+                            : g.color === "orange"
+                            ? "bg-amber-500"
+                            : g.color === "blue"
+                            ? "bg-blue-500"
+                            : "bg-violet-500";
+
+                        const barColor =
+                          g.color === "green"
+                            ? "bg-emerald-500"
+                            : g.color === "teal"
+                            ? "bg-teal-500"
+                            : g.color === "pink"
+                            ? "bg-rose-500"
+                            : g.color === "orange"
+                            ? "bg-amber-500"
+                            : g.color === "blue"
+                            ? "bg-blue-500"
+                            : "bg-violet-600";
+
+                        const timeLeftText = (() => {
+                          if (!g.targetDate) return null;
+                          const end = new Date(g.targetDate);
+                          const now = new Date();
+                          if (end <= now) return "Due";
+                          let months =
+                            (end.getFullYear() - now.getFullYear()) * 12 +
+                            (end.getMonth() - now.getMonth());
+                          let days = end.getDate() - now.getDate();
+                          if (days < 0) {
+                            months -= 1;
+                            const prevMonth = new Date(end.getFullYear(), end.getMonth(), 0);
+                            days += prevMonth.getDate();
+                          }
+                          const parts: string[] = [];
+                          if (months > 0) parts.push(`${months}mo`);
+                          if (days > 0 || months === 0) parts.push(`${days}d`);
+                          return `${parts.join(" ")} left`;
+                        })();
+
+                        return (
+                          <div
+                            key={g.id}
+                            className={cn(
+                              "flex flex-col gap-3 p-4 rounded-xl border transition-colors",
+                              isDark
+                                ? "bg-white/[0.02] border-white/[0.07] hover:border-white/[0.14]"
+                                : "bg-slate-50/50 border-slate-200/70 hover:border-slate-300/80"
+                            )}
+                          >
+                            {/* Row 1: Title + Priority/Pace + Actions */}
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <span className={cn("w-2 h-2 rounded-full shrink-0", dotColor)} />
+                                <div className="min-w-0">
+                                  <h3
+                                    className={cn(
+                                      "text-sm font-semibold tracking-tight truncate",
+                                      isDark ? "text-white" : "text-slate-900"
+                                    )}
+                                  >
+                                    {g.title}
+                                  </h3>
+                                  <div className="flex items-center gap-1.5 text-[11px] mt-0.5">
+                                    <span
+                                      className={cn(
+                                        "capitalize font-medium",
+                                        isDark ? "text-slate-400" : "text-slate-500"
+                                      )}
+                                    >
+                                      {g.priority || "medium"} priority
+                                    </span>
+                                    {isGoalOnTrack !== null && (
+                                      <>
+                                        <span className="text-slate-400">·</span>
+                                        <span
+                                          className={cn(
+                                            "font-medium",
+                                            isGoalOnTrack
+                                              ? isDark
+                                                ? "text-emerald-400"
+                                                : "text-emerald-600"
+                                              : isDark
+                                              ? "text-rose-400"
+                                              : "text-rose-600"
+                                          )}
+                                        >
+                                          {isGoalOnTrack ? "On track" : "Behind pace"}
+                                        </span>
+                                      </>
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
+
+                              <div className="flex items-center gap-1 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenDeposit(g.id, g.title)}
+                                  className={cn(
+                                    "h-7 px-2.5 rounded-lg text-xs font-medium transition-colors cursor-pointer flex items-center gap-1 border",
+                                    isDark
+                                      ? "bg-violet-500/15 text-violet-300 border-violet-500/25 hover:bg-violet-500/25"
+                                      : "bg-violet-50 text-violet-700 border-violet-200/80 hover:bg-violet-100"
+                                  )}
+                                >
+                                  <ArrowUpDown size={11} />
+                                  <span>Manage</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenEditGoal(g)}
+                                  aria-label="Edit Goal"
+                                  className={cn(
+                                    "w-7 h-7 rounded-lg transition-colors flex items-center justify-center cursor-pointer",
+                                    isDark
+                                      ? "text-slate-400 hover:text-white hover:bg-white/[0.08]"
+                                      : "text-slate-400 hover:text-slate-800 hover:bg-slate-200/60"
+                                  )}
+                                >
+                                  <Pencil size={13} />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteGoal(g.id, g.title)}
+                                  aria-label="Delete Goal"
+                                  className={cn(
+                                    "w-7 h-7 rounded-lg transition-colors flex items-center justify-center cursor-pointer",
+                                    isDark
+                                      ? "text-slate-400 hover:text-rose-400 hover:bg-rose-500/15"
+                                      : "text-slate-400 hover:text-rose-600 hover:bg-rose-50"
+                                  )}
+                                >
+                                  <Trash2 size={13} />
+                                </button>
+                              </div>
+                            </div>
+
+                            {/* Row 2: Progress Amounts & % */}
+                            <div className="flex items-baseline justify-between gap-2 tabular-nums">
+                              <div className="flex items-baseline gap-1.5">
+                                <span
+                                  className={cn(
+                                    "text-[15px] font-semibold",
+                                    isDark ? "text-white" : "text-slate-900"
+                                  )}
+                                >
+                                  {formatCurrency(currentAmount, userCurrency)}
+                                </span>
+                                <span className="text-xs text-slate-400">
+                                  / {formatCurrency(targetAmount, userCurrency)}
+                                </span>
+                              </div>
+                              <span
+                                className={cn(
+                                  "text-xs font-semibold",
+                                  isDark ? "text-slate-200" : "text-slate-700"
+                                )}
+                              >
+                                {progressPct.toFixed(0)}%
+                              </span>
+                            </div>
+
+                            {/* Row 3: Clean Progress Bar */}
+                            <div
+                              className={cn(
+                                "w-full h-1.5 rounded-full overflow-hidden",
+                                isDark ? "bg-white/[0.07]" : "bg-slate-200/70"
+                              )}
+                            >
+                              <motion.div
+                                initial={{ width: 0 }}
+                                animate={{ width: `${progressPct}%` }}
+                                transition={{ duration: 0.7, ease: "easeOut", delay: 0.05 }}
+                                className={cn("h-full rounded-full", barColor)}
+                              />
+                            </div>
+
+                            {/* Row 4: Single-line Metadata */}
+                            <div
+                              className={cn(
+                                "flex items-center justify-between gap-2 text-[11px] pt-1 tabular-nums flex-wrap",
+                                isDark ? "text-slate-400" : "text-slate-500"
+                              )}
+                            >
+                              <span>{formatCurrency(remaining, userCurrency)} remaining</span>
+                              {g.targetDate && (
+                                <span>
+                                  Target {formatGoalDate(g.targetDate)}
+                                  {timeLeftText ? ` · ${timeLeftText}` : ""}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })
+                  )}
+                </div>
+              </section>
             </div>
 
-            {/* Debt Rows List */}
-            <div>
-              {isLoadingDebts ? (
-                <div className="flex flex-col gap-2">
-                  <DebtCardSkeleton />
-                  <DebtCardSkeleton />
-                </div>
-              ) : filteredDebts.length === 0 ? (
-                /* Empty State */
-                <div className="py-10 flex flex-col items-center justify-center text-center gap-2.5 bg-slate-50/60 rounded-2xl border border-dashed border-slate-200 p-6">
-                  <div className="w-10 h-10 rounded-full bg-slate-100 border border-slate-200/60 flex items-center justify-center text-slate-400">
-                    <Calendar size={18} />
+            {/* Column 2: Debt & Loan Tracker */}
+            <div className="w-full">
+              <section
+                className={cn(
+                  "h-full rounded-xl border p-5 sm:p-6 flex flex-col gap-5 transition-colors",
+                  isDark
+                    ? "bg-[#0e0e1c] border-white/[0.08]"
+                    : "bg-white border-slate-200/80 shadow-xs"
+                )}
+              >
+                {/* Header + Add Record Button */}
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <h2
+                      className={cn(
+                        "text-[15px] font-semibold tracking-tight whitespace-nowrap",
+                        isDark ? "text-white" : "text-slate-900"
+                      )}
+                    >
+                      Debt Tracker
+                    </h2>
+                    <SectionInfoModal
+                      content={{
+                        title: "Debt & IOU Tracker",
+                        subtitle: "Manage money lent and borrowed",
+                        badge: "Debts",
+                        description:
+                          "Keep track of personal loans, shared expenses, and IOUs. Log incoming repayments or settled balances easily.",
+                      }}
+                      theme={isDark ? "dark" : "light"}
+                      align="left"
+                    />
                   </div>
-                  <div className="flex flex-col gap-0.5">
-                    <h4 className="text-sm font-semibold text-slate-900">No debts yet</h4>
-                    <p className="text-xs text-slate-500 max-w-xs">
-                      Track money you've lent or borrowed effortlessly.
-                    </p>
-                  </div>
+
                   <button
                     type="button"
                     onClick={() => setIsAddDebtOpen(true)}
-                    className="mt-1 px-4 py-1.5 rounded-full bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition-colors shadow-xs flex items-center gap-1.5 cursor-pointer"
+                    className={cn(
+                      "px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors active:scale-[0.98] cursor-pointer flex items-center gap-1.5",
+                      isDark
+                        ? "bg-white/[0.06] hover:bg-white/[0.1] border-white/[0.1] text-white"
+                        : "bg-white hover:bg-slate-50 border-slate-200 text-slate-800"
+                    )}
                   >
                     <Plus size={14} />
                     <span>Add Record</span>
                   </button>
                 </div>
-              ) : (
-                <div className="flex flex-col divide-y divide-slate-100">
-                  {filteredDebts.map((d) => {
-                    const isMenuOpen = activeDebtMenuId === d.id;
 
-                    if (d.isSettled) {
-                      /* Settled Row */
-                      return (
-                        <div
-                          key={d.id}
-                          className="py-3 px-2 sm:px-2.5 rounded-xl flex items-center justify-between gap-3 hover:bg-slate-50/80 transition-colors group cursor-pointer"
-                          onClick={() => toggleSettled(d.id)}
-                        >
-                          {/* Left: Indicator + Name & Details */}
-                          <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                            <div className="w-2 h-2 rounded-full bg-slate-300 shrink-0" />
+                {/* Compact Summary Metric Strip */}
+                <div
+                  className={cn(
+                    "grid grid-cols-3 divide-x rounded-xl border",
+                    isDark
+                      ? "bg-white/[0.02] border-white/[0.07] divide-white/[0.07]"
+                      : "bg-slate-50/60 border-slate-200/70 divide-slate-200/70"
+                  )}
+                >
+                  <div className="px-3 py-2.5 flex flex-col gap-0.5">
+                    <span className="text-[11px] font-medium text-slate-400">
+                      To Collect
+                    </span>
+                    <span
+                      className={cn(
+                        "text-base sm:text-lg font-semibold tracking-tight tabular-nums",
+                        isDark ? "text-emerald-400" : "text-emerald-600"
+                      )}
+                    >
+                      {formatCompactAmount(totalLent)}
+                    </span>
+                  </div>
 
-                            <div className="flex flex-col min-w-0 gap-0.5">
-                              <div className="flex items-center gap-2 min-w-0">
-                                <span className="font-medium text-[13.5px] text-slate-400 tracking-tight truncate line-through">
-                                  {d.name}
-                                </span>
-                                <span className="px-1.5 py-0.5 rounded text-[9px] font-bold tracking-wider uppercase bg-slate-100 text-slate-500 shrink-0">
-                                  Settled
-                                </span>
-                              </div>
-                              {d.note && (
-                                <span className="text-xs text-slate-400 font-normal truncate line-through">
-                                  {d.note}
-                                </span>
-                              )}
-                            </div>
-                          </div>
+                  <div className="px-3 py-2.5 flex flex-col gap-0.5">
+                    <span className="text-[11px] font-medium text-slate-400">
+                      To Pay
+                    </span>
+                    <span
+                      className={cn(
+                        "text-base sm:text-lg font-semibold tracking-tight tabular-nums",
+                        isDark ? "text-rose-400" : "text-rose-600"
+                      )}
+                    >
+                      {formatCompactAmount(totalBorrowed)}
+                    </span>
+                  </div>
 
-                          {/* Right: Amount & Reopen action (Separated flex containers - zero overlap) */}
-                          <div className="flex items-center gap-3 shrink-0">
-                            <span className="font-semibold text-sm tabular-nums text-slate-400 line-through">
-                              {d.type === "lent" ? "+" : "-"}{formatCompactAmount(d.amount)}
-                            </span>
+                  <div className="px-3 py-2.5 flex flex-col gap-0.5">
+                    <span className="text-[11px] font-medium text-slate-400">
+                      Net Balance
+                    </span>
+                    <span
+                      className={cn(
+                        "text-base sm:text-lg font-semibold tracking-tight tabular-nums",
+                        netDebtPosition > 0
+                          ? isDark
+                            ? "text-emerald-400"
+                            : "text-emerald-600"
+                          : netDebtPosition < 0
+                          ? isDark
+                            ? "text-rose-400"
+                            : "text-rose-600"
+                          : isDark
+                          ? "text-white"
+                          : "text-slate-900"
+                      )}
+                    >
+                      {netDebtPosition >= 0 ? "+" : ""}
+                      {formatCompactAmount(netDebtPosition)}
+                    </span>
+                  </div>
+                </div>
 
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                toggleSettled(d.id);
-                              }}
-                              className="px-2 py-0.5 rounded text-xs font-semibold text-slate-500 hover:text-slate-800 hover:bg-slate-200/60 transition-colors cursor-pointer"
-                            >
-                              Reopen
-                            </button>
-                          </div>
-                        </div>
-                      );
-                    }
-
-                    /* Active Debt Row */
-                    return (
-                      <div
-                        key={d.id}
-                        className="py-3 px-2 sm:px-2.5 rounded-xl flex items-center justify-between gap-3 hover:bg-slate-50/80 transition-colors relative group cursor-pointer"
+                {/* Filter Segmented Control & Currency Indicator */}
+                <div
+                  className={cn(
+                    "flex items-center justify-between gap-2 overflow-x-auto no-scrollbar pb-3 border-b",
+                    isDark ? "border-white/[0.07]" : "border-slate-100"
+                  )}
+                >
+                  <div
+                    className={cn(
+                      "inline-flex p-0.5 rounded-lg border",
+                      isDark
+                        ? "bg-white/[0.03] border-white/[0.07]"
+                        : "bg-slate-100/80 border-slate-200/50"
+                    )}
+                  >
+                    {(["all", "lent", "borrowed"] as const).map((tab) => (
+                      <button
+                        key={tab}
+                        type="button"
+                        onClick={() => setDebtFilter(tab)}
+                        className={cn(
+                          "px-2.5 sm:px-3 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap",
+                          debtFilter === tab
+                            ? "bg-violet-600 text-white"
+                            : isDark
+                            ? "text-slate-400 hover:text-white"
+                            : "text-slate-600 hover:text-slate-900"
+                        )}
                       >
-                        {/* Left: Indicator + Name & Details */}
-                        <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                          <div className="flex items-center justify-center shrink-0">
-                            <span
+                        {tab === "all" ? "All" : tab === "lent" ? "To Collect" : "To Pay"}
+                      </button>
+                    ))}
+                  </div>
+
+                  <span className="text-[11px] font-medium text-slate-400 shrink-0 tabular-nums">
+                    Amounts in {userCurrencySymbol}
+                  </span>
+                </div>
+
+                {/* Debt Rows List */}
+                <div>
+                  {isLoadingDebts ? (
+                    <div className="flex flex-col gap-2">
+                      <DebtCardSkeleton />
+                      <DebtCardSkeleton />
+                    </div>
+                  ) : filteredDebts.length === 0 ? (
+                    <div
+                      className={cn(
+                        "rounded-xl border border-dashed p-5",
+                        isDark ? "border-white/[0.08]" : "border-slate-200"
+                      )}
+                    >
+                      <EmptyState
+                        compact
+                        icon={<Calendar size={18} />}
+                        title="No debts yet"
+                        description="Track money you've lent or borrowed effortlessly."
+                        action={
+                          <button
+                            type="button"
+                            onClick={() => setIsAddDebtOpen(true)}
+                            className="px-3.5 py-1.5 rounded-lg bg-violet-600 text-white text-xs font-semibold hover:bg-violet-700 transition-colors flex items-center gap-1.5 cursor-pointer"
+                          >
+                            <Plus size={14} />
+                            <span>Add Record</span>
+                          </button>
+                        }
+                      />
+                    </div>
+                  ) : (
+                    <div
+                      className={cn(
+                        "flex flex-col divide-y",
+                        isDark ? "divide-white/[0.06]" : "divide-slate-100"
+                      )}
+                    >
+                      {filteredDebts.map((d) => {
+                        const isMenuOpen = activeDebtMenuId === d.id;
+
+                        if (d.isSettled) {
+                          return (
+                            <div
+                              key={d.id}
                               className={cn(
-                                "w-2 h-2 rounded-full ring-4",
-                                d.type === "lent"
-                                  ? "bg-emerald-500 ring-emerald-50"
-                                  : "bg-rose-500 ring-rose-50"
+                                "py-2.5 px-2 rounded-lg flex items-center justify-between gap-3 transition-colors group cursor-pointer",
+                                isDark ? "hover:bg-white/[0.04]" : "hover:bg-slate-50"
                               )}
-                            />
-                          </div>
+                              onClick={() => toggleSettled(d.id)}
+                            >
+                              <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                                <div className="w-1.5 h-1.5 rounded-full bg-slate-400 shrink-0" />
+                                <div className="flex flex-col min-w-0 gap-0.5">
+                                  <div className="flex items-center gap-2 min-w-0">
+                                    <span className="font-medium text-[13.5px] text-slate-400 tracking-tight truncate line-through">
+                                      {d.name}
+                                    </span>
+                                    <span
+                                      className={cn(
+                                        "px-1.5 py-0.5 rounded text-[10px] font-medium shrink-0",
+                                        isDark
+                                          ? "bg-white/[0.06] text-slate-400"
+                                          : "bg-slate-100 text-slate-500"
+                                      )}
+                                    >
+                                      Settled
+                                    </span>
+                                  </div>
+                                  {d.note && (
+                                    <span className="text-xs text-slate-400 truncate line-through">
+                                      {d.note}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
 
-                          <div className="flex flex-col min-w-0 gap-0.5">
-                            <div className="flex items-center gap-2 min-w-0">
-                              <span className="font-semibold text-[13.5px] text-slate-900 tracking-tight truncate">
-                                {d.name}
-                              </span>
+                              <div className="flex items-center gap-3 shrink-0">
+                                <span className="font-medium text-sm tabular-nums text-slate-400 line-through">
+                                  {d.type === "lent" ? "+" : "-"}
+                                  {formatCompactAmount(d.amount)}
+                                </span>
 
-                              <span
-                                className={cn(
-                                  "px-1.5 py-0.5 rounded text-[9px] font-bold tracking-wider uppercase shrink-0",
-                                  d.type === "lent"
-                                    ? "bg-emerald-50 text-emerald-700 border border-emerald-200/50"
-                                    : "bg-rose-50 text-rose-700 border border-rose-200/50"
-                                )}
-                              >
-                                {d.type === "lent" ? "Collect" : "Pay"}
-                              </span>
-
-                              {d.hasReminder && (
-                                <BellRing size={12} className="text-sky-500 shrink-0" />
-                              )}
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    toggleSettled(d.id);
+                                  }}
+                                  className={cn(
+                                    "px-2 py-0.5 rounded text-xs font-medium transition-colors cursor-pointer",
+                                    isDark
+                                      ? "text-slate-400 hover:text-white hover:bg-white/[0.08]"
+                                      : "text-slate-500 hover:text-slate-800 hover:bg-slate-200/60"
+                                  )}
+                                >
+                                  Reopen
+                                </button>
+                              </div>
                             </div>
+                          );
+                        }
 
-                            {(d.note || d.dueDate) && (
-                              <span className="text-xs text-slate-500 font-normal truncate">
-                                {d.note ? `${d.note}` : ""}
-                                {d.note && d.dueDate ? " â€¢ " : ""}
-                                {d.dueDate ? formatNaturalDueDate(d.dueDate) : ""}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-
-                        {/* Right: Amount & Actions Menu */}
-                        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-                          <span
+                        return (
+                          <div
+                            key={d.id}
                             className={cn(
-                              "font-semibold text-sm sm:text-[15px] tabular-nums tracking-tight",
-                              d.type === "lent" ? "text-emerald-600 font-bold" : "text-slate-900"
+                              "py-2.5 px-2 rounded-lg flex items-center justify-between gap-3 transition-colors relative group cursor-pointer",
+                              isDark ? "hover:bg-white/[0.04]" : "hover:bg-slate-50"
                             )}
                           >
-                            {d.type === "lent" ? "+" : "-"}{formatCompactAmount(d.amount)}
-                          </span>
+                            <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                              <span
+                                className={cn(
+                                  "w-2 h-2 rounded-full shrink-0",
+                                  d.type === "lent" ? "bg-emerald-500" : "bg-rose-500"
+                                )}
+                              />
 
-                          <div className="relative">
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setActiveDebtMenuId((prev) => (prev === d.id ? null : d.id));
-                              }}
+                              <div className="flex flex-col min-w-0 gap-0.5">
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <span
+                                    className={cn(
+                                      "font-medium text-[13.5px] tracking-tight truncate",
+                                      isDark ? "text-white" : "text-slate-900"
+                                    )}
+                                  >
+                                    {d.name}
+                                  </span>
+
+                                  <span
+                                    className={cn(
+                                      "px-1.5 py-0.5 rounded text-[10px] font-medium shrink-0",
+                                      d.type === "lent"
+                                        ? isDark
+                                          ? "bg-emerald-500/15 text-emerald-300"
+                                          : "bg-emerald-50 text-emerald-700"
+                                        : isDark
+                                        ? "bg-rose-500/15 text-rose-300"
+                                        : "bg-rose-50 text-rose-700"
+                                    )}
+                                  >
+                                    {d.type === "lent" ? "Collect" : "Pay"}
+                                  </span>
+
+                                  {d.hasReminder && (
+                                    <BellRing size={12} className="text-violet-400 shrink-0" />
+                                  )}
+                                </div>
+
+                                {(d.note || d.dueDate) && (
+                                  <span className="text-xs text-slate-400 font-normal truncate">
+                                    {d.note ? `${d.note}` : ""}
+                                    {d.note && d.dueDate ? " • " : ""}
+                                    {d.dueDate ? formatNaturalDueDate(d.dueDate) : ""}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+
+                            <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+                              <span
+                                className={cn(
+                                  "font-semibold text-sm tabular-nums tracking-tight",
+                                  d.type === "lent"
+                                    ? isDark
+                                      ? "text-emerald-400"
+                                      : "text-emerald-600"
+                                    : isDark
+                                    ? "text-rose-400"
+                                    : "text-rose-600"
+                                )}
+                              >
+                                {d.type === "lent" ? "+" : "-"}
+                                {formatCompactAmount(d.amount)}
+                              </span>
+
+                              <div className="relative">
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setActiveDebtMenuId((prev) => (prev === d.id ? null : d.id));
+                                  }}
                               className="w-7 h-7 rounded-lg hover:bg-slate-200/60 text-slate-400 hover:text-slate-700 flex items-center justify-center transition-colors cursor-pointer"
                               aria-label="Options"
                             >
@@ -1077,17 +1242,17 @@ export const PortfolioPage: React.FC = () => {
           </section>
         </div>
 
-      </div>
+      </ContentGrid>
 
     </Stack>
-  </Container>
+  </PageContainer>
 
       {/* ADD / EDIT GOAL MODAL */}
       {isGoalModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs animate-in fade-in duration-150">
           <form
             onSubmit={handleSaveGoal}
-            className="w-full max-w-sm bg-white border border-slate-200 rounded-2xl p-5 shadow-xl flex flex-col gap-4 animate-in zoom-in-95 duration-150 text-slate-900"
+            className="w-full max-w-sm md:max-w-xl bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-xl flex flex-col gap-4 animate-in zoom-in-95 duration-150 text-slate-900"
           >
             <div className="flex items-center justify-between pb-4 border-b border-slate-100">
               <div className="flex items-center gap-2">
@@ -1117,8 +1282,8 @@ export const PortfolioPage: React.FC = () => {
               </button>
             </div>
 
-            <div className="flex flex-col gap-4">
-              <div className="flex flex-col gap-1.5">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="flex flex-col gap-1.5 md:col-span-2">
                 <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">
                   Goal Title
                 </label>
@@ -1225,7 +1390,7 @@ export const PortfolioPage: React.FC = () => {
                 />
               </div>
 
-              <div className="flex flex-col gap-1.5">
+              <div className="flex flex-col gap-1.5 md:col-span-2">
                 <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">
                   Target Date (Optional)
                 </label>
@@ -1722,7 +1887,7 @@ export const PortfolioPage: React.FC = () => {
           }
         }}
       />
-    </AppShell>
+    </>
   );
 };
 

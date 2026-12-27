@@ -23,6 +23,7 @@ export * from "./components/date-slider";
 export * from "./components/month-summary-skeleton";
 export * from "./components/transaction-skeleton";
 export * from "./components/goal-card-skeleton";
+export * from "./components/surface";
 
 // Utilities
 export * from "./utils";

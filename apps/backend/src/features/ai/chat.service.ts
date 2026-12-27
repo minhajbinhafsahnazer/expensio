@@ -5,20 +5,25 @@
  *   1. Validate incoming messages.
  *   2. Load or create conversation persistence.
  *   3. Prepend the Wazn system prompt.
- *   4. (Later) Orchestrate tool execution.
+ *   4. Route intent and orchestrate bounded tool calling for FINANCIAL_ANALYSIS.
  *   5. Call the LLM provider.
- *   6. Persist and return the assistant's response.
+ *   6. Persist only the final user and assistant messages.
  */
 
-import { eq, and, desc } from 'drizzle-orm';
+import { eq, and } from 'drizzle-orm';
 import { db } from '../../database/client.js';
 import { aiConversations } from '../../database/schema/ai_conversations.js';
 import { aiMessages } from '../../database/schema/ai_messages.js';
 import { buildSystemPrompt } from './context/index.js';
-import { determineIntent } from './router.js';
-import { createLLMProvider, type ChatMessage } from './provider.js';
+import { determineIntent, type Intent } from './router.js';
+import { createLLMProvider, type ChatMessage, type LLMProvider } from './provider.js';
+import { TOOL_DEFINITIONS, executeToolCall, type ToolExecutionResult } from './tools/index.js';
 import { BadRequestError, NotFoundError } from '../../common/errors/index.js';
 import { generateId } from '../../common/lib/ulid.js';
+import { logger } from '../../common/lib/logger.js';
+
+export const MAX_TOOL_ITERATIONS = 3;
+export const MAX_TOTAL_TOOL_CALLS = 6;
 
 // ─ Types ───────────────────────────────────────────────────────────────────
 
@@ -38,9 +43,34 @@ export interface ChatResponse {
   conversationId: string;
 }
 
-// ─ Helpers ─────────────────────────────────────────────────────────────────
+export interface ChatServiceDeps {
+  getOrInitConversation: (
+    userId: string,
+    conversationId?: string,
+    firstUserMsgContent?: string,
+  ) => Promise<string>;
+  loadHistory: (conversationId: string) => Promise<ChatMessage[]>;
+  saveMessage: (
+    conversationId: string,
+    role: 'user' | 'assistant',
+    content: string,
+  ) => Promise<void>;
+  determineIntent: (userMessage: string) => Promise<Intent>;
+  createLLMProvider: (tier: 'fast' | 'smart') => LLMProvider;
+  executeToolCall: (
+    userId: string,
+    name: string,
+    rawArgs: unknown,
+  ) => Promise<ToolExecutionResult>;
+}
 
-async function getOrInitConversation(userId: string, conversationId?: string, firstUserMsgContent?: string): Promise<string> {
+// ─ Default Persistence Helpers ─────────────────────────────────────────────
+
+async function defaultGetOrInitConversation(
+  userId: string,
+  conversationId?: string,
+  firstUserMsgContent?: string,
+): Promise<string> {
   if (conversationId) {
     const [convo] = await db
       .select({ id: aiConversations.id })
@@ -54,10 +84,10 @@ async function getOrInitConversation(userId: string, conversationId?: string, fi
     return convo.id;
   }
 
-  // Create new
   const id = generateId();
-  // Provide a short fallback title based on the first message
-  const title = (firstUserMsgContent ?? 'New conversation').slice(0, 110) + (firstUserMsgContent?.length && firstUserMsgContent.length > 110 ? '...' : '');
+  const title =
+    (firstUserMsgContent ?? 'New conversation').slice(0, 110) +
+    (firstUserMsgContent?.length && firstUserMsgContent.length > 110 ? '...' : '');
 
   await db.insert(aiConversations).values({
     id,
@@ -68,92 +98,203 @@ async function getOrInitConversation(userId: string, conversationId?: string, fi
   return id;
 }
 
-// ─ Service ─────────────────────────────────────────────────────────────────
+async function defaultLoadHistory(conversationId: string): Promise<ChatMessage[]> {
+  const rows = await db
+    .select()
+    .from(aiMessages)
+    .where(eq(aiMessages.conversationId, conversationId))
+    .orderBy(aiMessages.createdAt);
 
-export const chatService = {
-  async chat(req: ChatRequest): Promise<ChatResponse> {
-    const { userId, messages } = req;
+  return rows.map((m) => ({
+    role: m.role as 'user' | 'assistant',
+    content: m.content,
+  }));
+}
 
-    // 1. Validation
-    for (const msg of messages) {
-      if ((msg.role as string) === 'system') {
-        throw new BadRequestError('System messages are not accepted from the client.');
-      }
-    }
+async function defaultSaveMessage(
+  conversationId: string,
+  role: 'user' | 'assistant',
+  content: string,
+): Promise<void> {
+  await db.insert(aiMessages).values({
+    id: generateId(),
+    conversationId,
+    role,
+    content,
+  });
+}
 
-    const lastMessage = messages.at(-1);
-    if (!lastMessage || !lastMessage.content.trim()) {
-      throw new BadRequestError('Message content cannot be empty.');
-    }
-    
-    // We only need the last user message to append, as the rest is already stored 
-    // or sent in full. For now, the client sends the *entire* history, which is inefficient
-    // once we have persistence. As a first step, we just persist what the user *just* sent 
-    // and what the assistant is *about* to say.
-    
-    const convoId = await getOrInitConversation(userId, req.conversationId, messages[0]?.content);
+function buildLimitFallbackMessages(
+  baseMessages: ChatMessage[],
+  toolTranscript: Array<{ name: string; result: ToolExecutionResult }>,
+): ChatMessage[] {
+  const summaryLines = toolTranscript.map((entry, idx) => {
+    const payload = JSON.stringify(entry.result);
+    return `${idx + 1}. ${entry.name}: ${payload}`;
+  });
 
-    // Save the new incoming user message to the DB if we are appending to an existing convo
-    // If it's a completely new convo, we should save all messages the client just sent
-    // To simplify: we assume the client only sends what they know, but let's just 
-    // grab the DB history for actual context to avoid trusting the client completely.
+  const groundingNote = [
+    'Tool execution limit reached. Do not request any more tools.',
+    'Answer the user using ONLY the successful tool results below.',
+    'If a tool failed or the needed data was not retrieved, clearly explain that the requested information could not be retrieved.',
+    'Never invent balances, transactions, or financial figures.',
+    '',
+    'Retrieved tool outputs:',
+    ...summaryLines,
+  ].join('\n');
 
-    // 2. Load True History from DB (trust DB > client)
-    const dbHistoryRaw = await db
-      .select()
-      .from(aiMessages)
-      .where(eq(aiMessages.conversationId, convoId))
-      .orderBy(aiMessages.createdAt);
-
-    let dbHistory: ChatMessage[] = dbHistoryRaw.map(m => ({
-      role: m.role as 'user' | 'assistant',
-      content: m.content
-    }));
-
-    // If client provided messages that aren't in the DB yet (e.g. the very last user message),
-    // we append the new user message to the DB.
-    // For safety, let's just assume the LAST message in `req.messages` is the new one from the user
-    // to be persisted.
-    
-    const newUserMsgContent = lastMessage.content.trim();
-    await db.insert(aiMessages).values({
-      id: generateId(),
-      conversationId: convoId,
-      role: 'user',
-      content: newUserMsgContent,
-    });
-    
-    dbHistory.push({ role: 'user', content: newUserMsgContent });
-
-    // 3. Assemble Context — system prompt built per-request.
-    // Phase 2: buildSystemPrompt will accept the user query and retrieve relevant
-    // knowledge chunks from a vector DB instead of injecting the full knowledge base.
-    const fullMessages: ChatMessage[] = [
-      { role: 'system', content: buildSystemPrompt(newUserMsgContent) },
-      ...dbHistory,
-    ];
-
-    // 4. Determine Intent & Select Provider
-    const intent = await determineIntent(newUserMsgContent);
-    const tier = (intent === 'APP_NAVIGATION' || intent === 'BASIC_CHAT') ? 'fast' : 'smart';
-    const provider = createLLMProvider(tier);
-    
-    // Log the routing decision for observability
-    import('../../common/lib/logger.js').then(m => m.logger.info(`Routed message to [${tier}] tier (Intent: ${intent})`));
-
-    const assistantText = await provider.chat(fullMessages);
-
-    // 5. Persist Assistant Response
-    await db.insert(aiMessages).values({
-      id: generateId(),
-      conversationId: convoId,
-      role: 'assistant',
-      content: assistantText,
-    });
-
-    return {
-      message: assistantText,
-      conversationId: convoId,
+  const messages = [...baseMessages];
+  const lastIdx = messages.length - 1;
+  if (lastIdx >= 0 && messages[lastIdx].role === 'user') {
+    messages[lastIdx] = {
+      ...messages[lastIdx],
+      content: `${messages[lastIdx].content}\n\n[System Note]\n${groundingNote}`,
     };
-  },
-};
+  } else {
+    messages.push({ role: 'user', content: groundingNote });
+  }
+  return messages;
+}
+
+// ─ Service Factory ─────────────────────────────────────────────────────────
+
+export function createChatService(overrides: Partial<ChatServiceDeps> = {}) {
+  const deps: ChatServiceDeps = {
+    getOrInitConversation: defaultGetOrInitConversation,
+    loadHistory: defaultLoadHistory,
+    saveMessage: defaultSaveMessage,
+    determineIntent,
+    createLLMProvider,
+    executeToolCall,
+    ...overrides,
+  };
+
+  return {
+    async chat(req: ChatRequest): Promise<ChatResponse> {
+      const { userId, messages } = req;
+
+      // 1. Validation
+      for (const msg of messages) {
+        if ((msg.role as string) === 'system') {
+          throw new BadRequestError('System messages are not accepted from the client.');
+        }
+      }
+
+      const lastMessage = messages.at(-1);
+      if (!lastMessage || !lastMessage.content.trim()) {
+        throw new BadRequestError('Message content cannot be empty.');
+      }
+
+      const convoId = await deps.getOrInitConversation(
+        userId,
+        req.conversationId,
+        messages[0]?.content,
+      );
+
+      // 2. Load True History from DB and persist incoming user message
+      const dbHistory = await deps.loadHistory(convoId);
+      const newUserMsgContent = lastMessage.content.trim();
+
+      await deps.saveMessage(convoId, 'user', newUserMsgContent);
+      dbHistory.push({ role: 'user', content: newUserMsgContent });
+
+      // 3. Assemble Context — system prompt built per-request
+      const baseMessages: ChatMessage[] = [
+        { role: 'system', content: buildSystemPrompt(newUserMsgContent) },
+        ...dbHistory,
+      ];
+
+      // 4. Determine Intent & Select Provider
+      const intent = await deps.determineIntent(newUserMsgContent);
+      const tier = intent === 'APP_NAVIGATION' || intent === 'BASIC_CHAT' ? 'fast' : 'smart';
+      const provider = deps.createLLMProvider(tier);
+
+      logger.info(`Routed message to [${tier}] tier (Intent: ${intent})`);
+
+      let assistantText: string | null = null;
+
+      if (intent !== 'FINANCIAL_ANALYSIS') {
+        // Keep BASIC_CHAT and APP_NAVIGATION on the existing non-tool path
+        assistantText = await provider.chat(baseMessages);
+      } else {
+        const workingMessages: ChatMessage[] = [...baseMessages];
+        const toolTranscript: Array<{ name: string; result: ToolExecutionResult }> = [];
+        let totalToolCalls = 0;
+
+        for (let iteration = 0; iteration < MAX_TOOL_ITERATIONS; iteration++) {
+          let response;
+          try {
+            response = await provider.chatWithTools(workingMessages, TOOL_DEFINITIONS);
+          } catch (err) {
+            // If the provider returns an empty response on a tool-enabled turn,
+            // fall back once to a plain non-tool completion with whatever data was retrieved.
+            if (err instanceof Error && err.message.includes('empty response')) {
+              logger.warning('Provider returned empty response in tool mode; falling back to non-tool completion');
+              break;
+            }
+            throw err;
+          }
+
+          if (response.type === 'text') {
+            assistantText = response.content;
+            break;
+          }
+
+          const remainingBudget = MAX_TOTAL_TOOL_CALLS - totalToolCalls;
+          if (remainingBudget <= 0) {
+            break;
+          }
+
+          const callsToRun = response.calls.slice(0, remainingBudget);
+          const wasTruncated = callsToRun.length < response.calls.length;
+
+          logger.info(
+            `[ai-tools] Iteration ${iteration + 1}: executing ${callsToRun.map((c) => c.name).join(', ')}`,
+          );
+
+          workingMessages.push({
+            role: 'assistant',
+            content: '',
+            toolCalls: callsToRun,
+            providerMeta: wasTruncated ? undefined : response.providerMeta,
+          });
+
+          for (const call of callsToRun) {
+            const result = await deps.executeToolCall(userId, call.name, call.arguments);
+            totalToolCalls += 1;
+            toolTranscript.push({ name: call.name, result });
+
+            workingMessages.push({
+              role: 'tool',
+              toolCallId: call.id,
+              toolName: call.name,
+              content: JSON.stringify(result),
+            });
+          }
+
+          if (totalToolCalls >= MAX_TOTAL_TOOL_CALLS) {
+            break;
+          }
+        }
+
+        if (assistantText === null) {
+          logger.warning(
+            `AI tool loop reached limit (calls=${totalToolCalls}); generating final grounded response`,
+          );
+          const fallbackMessages = buildLimitFallbackMessages(baseMessages, toolTranscript);
+          assistantText = await provider.chat(fallbackMessages);
+        }
+      }
+
+      // 5. Persist Final Assistant Response Only
+      await deps.saveMessage(convoId, 'assistant', assistantText);
+
+      return {
+        message: assistantText,
+        conversationId: convoId,
+      };
+    },
+  };
+}
+
+export const chatService = createChatService();

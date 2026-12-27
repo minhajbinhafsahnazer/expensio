@@ -71,7 +71,7 @@ export const NoteTransactionRow: React.FC<NoteTransactionRowProps> = ({
         onClick={onClick}
         className={cn(
           "relative z-10 grid grid-cols-[minmax(0,1fr)_88px] items-center py-2 px-2 rounded-lg cursor-pointer select-none transition-colors",
-          type === "income" ? "hover:bg-emerald-50/50" : "hover:bg-slate-50/70",
+          type === "income" ? "hover:bg-emerald-100/60" : "hover:bg-slate-200/60",
           className
         )}
       >

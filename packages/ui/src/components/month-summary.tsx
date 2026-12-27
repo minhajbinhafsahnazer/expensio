@@ -1,4 +1,4 @@
-﻿import React from "react";
+import React from "react";
 import { cn } from "../utils";
 import { TrendingUp, TrendingDown, ArrowUpRight } from "lucide-react";
 
@@ -312,7 +312,7 @@ export const MonthSummary: React.FC<MonthSummaryProps> = ({
               </div>
             ) : (
               <span className="text-[9.5px] sm:text-[10.5px] font-semibold text-slate-500 mt-0.5 hover:text-violet-300 transition-colors whitespace-nowrap">
-                {onAllowanceClick ? "Set target â†’" : "â€”"}
+                {onAllowanceClick ? "Set target →" : "—"}
               </span>
             )}
           </div>

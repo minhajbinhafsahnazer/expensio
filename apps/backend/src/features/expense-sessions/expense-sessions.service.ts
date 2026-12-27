@@ -2,6 +2,7 @@ import { ulid } from 'ulid';
 import { expenseSessionsRepository } from './expense-sessions.repository.js';
 import type { ExpenseSessionCreateInput } from './expense-sessions.schemas.js';
 import { TransactionClassifier } from '../transactions/classification.service.js';
+import { aiToolCache } from '../ai/tools/cache.js';
 
 export const expenseSessionsService = {
   async createSession(
@@ -55,6 +56,7 @@ export const expenseSessionsService = {
       userAgent
     );
 
+    await aiToolCache.invalidateUser(userId);
     return result;
   }
 };

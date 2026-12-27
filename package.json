@@ -4,7 +4,8 @@
   "private": true,
   "scripts": {
     "build": "turbo run build",
-    "dev": "turbo run dev",
+    "dev": "pnpm dev:frontend",
+    "dev:all": "turbo run dev",
     "dev:frontend": "turbo run dev --filter wazn-frontend",
     "dev:backend": "turbo run dev --filter wazn-backend",
     "build:frontend": "turbo run build --filter wazn-frontend",
@@ -15,6 +16,7 @@
     "clean": "turbo run clean && rm -rf node_modules"
   },
   "devDependencies": {
+    "concurrently": "^10.1.0",
     "turbo": "latest"
   },
   "packageManager": "pnpm@9.1.0"

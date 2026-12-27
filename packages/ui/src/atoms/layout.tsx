@@ -139,3 +139,80 @@ export const Divider = React.forwardRef<HTMLDivElement, DividerProps>(
   }
 );
 Divider.displayName = "Divider";
+
+export interface PageContainerProps extends ContainerProps {
+  padded?: boolean;
+}
+
+export const PageContainer = React.forwardRef<HTMLDivElement, PageContainerProps>(
+  ({ className, size = "2xl", padded = true, children, ...props }, ref) => {
+    return (
+      <Container
+        ref={ref}
+        size={size}
+        className={cn(
+          padded && "pt-safe md:pt-5 pb-28",
+          className
+        )}
+        {...props}
+      >
+        {children}
+      </Container>
+    );
+  }
+);
+PageContainer.displayName = "PageContainer";
+
+export interface PageSectionProps extends React.HTMLAttributes<HTMLElement> {
+  gap?: 3 | 4 | 6;
+}
+
+export const PageSection = React.forwardRef<HTMLElement, PageSectionProps>(
+  ({ className, gap = 4, children, ...props }, ref) => {
+    const gapClasses = {
+      3: "space-y-3",
+      4: "space-y-4",
+      6: "space-y-6",
+    };
+
+    return (
+      <section ref={ref} className={cn(gapClasses[gap], className)} {...props}>
+        {children}
+      </section>
+    );
+  }
+);
+PageSection.displayName = "PageSection";
+
+export interface ContentGridProps extends React.HTMLAttributes<HTMLDivElement> {
+  preset?: "8-4" | "7-5" | "6-6" | "3-col" | "2-col";
+  align?: "start" | "stretch";
+}
+
+export const ContentGrid = React.forwardRef<HTMLDivElement, ContentGridProps>(
+  ({ className, preset = "8-4", align = "start", children, ...props }, ref) => {
+    const presetClasses = {
+      "8-4": "grid-cols-1 lg:grid-cols-12",
+      "7-5": "grid-cols-1 lg:grid-cols-12",
+      "6-6": "grid-cols-1 lg:grid-cols-2",
+      "2-col": "grid-cols-1 md:grid-cols-2",
+      "3-col": "grid-cols-1 md:grid-cols-3",
+    };
+
+    return (
+      <div
+        ref={ref}
+        className={cn(
+          "grid gap-6 lg:gap-8 w-full",
+          presetClasses[preset],
+          align === "stretch" ? "items-stretch" : "items-start",
+          className
+        )}
+        {...props}
+      >
+        {children}
+      </div>
+    );
+  }
+);
+ContentGrid.displayName = "ContentGrid";

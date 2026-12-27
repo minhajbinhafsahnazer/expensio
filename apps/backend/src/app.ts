@@ -215,6 +215,19 @@ export async function buildApp() {
     });
   });
 
+  // ─── Global 404 Handler ─────────────────────────────────────────────────────
+  app.setNotFoundHandler((request, reply) => {
+    return reply.status(404).send({
+      success: false,
+      message: `Route ${request.method}:${request.url} not found`,
+      error: { code: 'NOT_FOUND' },
+      meta: {
+        requestId: request.id,
+        timestamp: new Date().toISOString(),
+      },
+    });
+  });
+
   // ─── Routes ─────────────────────────────────────────────────────────────────
   app.register(async (api) => {
     /**
@@ -234,16 +247,30 @@ export async function buildApp() {
 
     /**
      * GET /api/v1/ready
-     * Ultra-lightweight keep-alive / readiness probe.
-     * Hits no databases and performs no I/O.
+     * Database-backed readiness probe.
+     * Verifies PostgreSQL connectivity before reporting ready.
      */
     api.get('/ready', {
       config: { rateLimit: { max: 60, timeWindow: '1 minute' } },
     }, async (_request, reply) => {
-      return reply.send({
-        status:    'ready',
-        timestamp: new Date().toISOString(),
-      });
+      try {
+        await db.execute(sql`SELECT 1`);
+        return reply.send({
+          status:    'ready',
+          database:  'connected',
+          timestamp: new Date().toISOString(),
+        });
+      } catch {
+        return reply.status(503).send({
+          success: false,
+          message: 'Database is not ready',
+          error: { code: 'SERVICE_UNAVAILABLE' },
+          meta: {
+            requestId: _request.id,
+            timestamp: new Date().toISOString(),
+          },
+        });
+      }
     });
 
     // Feature routes
