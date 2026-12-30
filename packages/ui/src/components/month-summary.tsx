@@ -101,7 +101,7 @@ const DailyStripChart = ({
             >
               <div
                 className={cn(
-                  "w-full rounded-t-md transition-all duration-200",
+                  "w-full rounded-t-[2px] transition-all duration-200",
                   isEmpty 
                     ? "bg-slate-700/40"
                     : (heightPct >= 90)

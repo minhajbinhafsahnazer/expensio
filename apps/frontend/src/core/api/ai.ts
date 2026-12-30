@@ -1,6 +1,7 @@
 /**
+ * wrapper for AI API 
  * core/api/ai.ts
- *
+ * api wrapper
  * Frontend service for the Wazn AI chat endpoint.
  *
  * Security notes:
@@ -18,12 +19,12 @@ export interface ChatMessage {
   content: string;
 }
 
-// ─── API ──────────────────────────────────────────────────────────────────────
+// ───FRONTEND API S ──────────────────────────────────────────────────────────────────────
 
 export const AiApi = {
   /**
    * Sends a conversation to the Wazn chat endpoint and returns the assistant reply.
-   *
+   * 
    * @param messages - Conversation history (user + assistant only).
    * @returns The assistant's response text.
    * @throws ApiError | NetworkError on failure.

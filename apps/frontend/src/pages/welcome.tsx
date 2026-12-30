@@ -47,9 +47,8 @@ export default function WelcomePage() {
 
         {/* Logo in Rounded Square */}
         <div
-          className={`relative z-10 flex items-center gap-3 transition-opacity duration-500 ${
-            mounted ? "opacity-100" : "opacity-0"
-          }`}
+          className={`relative z-10 flex items-center gap-3 transition-opacity duration-500 ${mounted ? "opacity-100" : "opacity-0"
+            }`}
         >
           <div className="w-9 h-9 rounded-xl bg-white/[0.06] border border-white/[0.08] flex items-center justify-center p-2">
             <img

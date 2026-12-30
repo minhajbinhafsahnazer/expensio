@@ -15,7 +15,6 @@ import { ProtectedRoute, WaznLoadingScreen } from './components/layout/Protected
 // Pages — authenticated
 import { HomePage } from './pages/home';
 import { PortfolioPage } from './pages/portfolio';
-import { DevUIPage } from './pages/dev-ui';
 import ProfilePage from './pages/profile';
 import AnalyticsPage from './pages/analytics';
 import AiPage from './pages/ai';
@@ -56,7 +55,6 @@ const App = () => (
           <Route path="/profile"   element={<ProfilePage />} />
           <Route path="/analytics" element={<AnalyticsPage />} />
           <Route path="/ai"        element={<AiPage />} />
-          <Route path="/dev/ui"    element={<DevUIPage />} />
         </Route>
 
         {/* ── Fallback ───────────────────────────────────────────── */}

@@ -1,6 +1,6 @@
 /**
  * ai/context/index.ts
- *
+ * to build the system prompt for the AI Copilot
  * System prompt assembler.
  *
  * Composes the full system prompt from modular sections:

@@ -16,7 +16,7 @@
 import { TooManyRequestsError } from '../../common/errors/index.js';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
-
+// shape of quota
 interface UserBucket {
   count:   number;
   resetAt: number; // Unix ms timestamp when this bucket expires
@@ -41,7 +41,7 @@ function nextUtcMidnight(): number {
 /** Daily cap: reads AI_DAILY_LIMIT from process.env, falls back to 50. */
 function dailyLimit(): number {
   const parsed = Number(process.env['AI_DAILY_LIMIT']);
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : 50;
+  return Number.isFinite(parsed) && parsed > 0 ? parsed :   50; //ter
 }
 
 // ─── Public API ───────────────────────────────────────────────────────────────

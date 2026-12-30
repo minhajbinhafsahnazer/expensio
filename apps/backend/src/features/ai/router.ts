@@ -1,3 +1,5 @@
+// intent determinator
+
 import { createLLMProvider, type ChatMessage } from './provider.js';
 import { logger } from '../../common/lib/logger.js';
 

@@ -2,6 +2,7 @@
  * ai/chat.service.ts
  *
  * Responsibilities:
+ * orchestrates the entire chat flow.
  *   1. Validate incoming messages.
  *   2. Load or create conversation persistence.
  *   3. Prepend the Wazn system prompt.
@@ -27,12 +28,12 @@ export const MAX_TOTAL_TOOL_CALLS = 6;
 
 // ─ Types ───────────────────────────────────────────────────────────────────
 
-export interface IncomingMessage {
+export interface IncomingMessage { //represents the individual messages in the payload.
   role: 'user' | 'assistant';
   content: string;
 }
 
-export interface ChatRequest {
+export interface ChatRequest {  // represents the overall request from the client
   userId: string;
   conversationId?: string;
   messages: IncomingMessage[];
@@ -43,7 +44,7 @@ export interface ChatResponse {
   conversationId: string;
 }
 
-export interface ChatServiceDeps {
+export interface ChatServiceDeps {  //all the ops 
   getOrInitConversation: (
     userId: string,
     conversationId?: string,
@@ -64,9 +65,9 @@ export interface ChatServiceDeps {
   ) => Promise<ToolExecutionResult>;
 }
 
-// ─ Default Persistence Helpers ─────────────────────────────────────────────
+// ─ Default Persistence Helpers ───────  db  ──────────────────────────────────────
 
-async function defaultGetOrInitConversation(
+async function defaultGetOrInitConversation(  
   userId: string,
   conversationId?: string,
   firstUserMsgContent?: string,

@@ -1,11 +1,15 @@
 /**
  * core/api/client.ts
+ * 
+ * Centralized fetch wrapper for all API calls to /api/v1
  *
  * HTTP client with:
  * - In-memory access token (never persisted)
  * - Single-flight refresh: simultaneous 401s share one refresh request
  * - Refresh interceptor loop guard (/auth/refresh never retried)
  * - credentials: 'include' for HttpOnly refresh cookie
+ * 
+ * - stores, attaches, the jwt access token iemory,m/y attaches bearer and handles the fresh request. req
  */
 
 const API_BASE = '/api/v1'; // Proxied by Vite → http://localhost:4000

@@ -1,6 +1,7 @@
 ﻿/**
  * ai/ai.routes.ts
- *
+ * receives request, validates schema & checks rate limits
+ * for authentication, validation, quota
  * POST /api/v1/ai/chat
  *
  * Accepts a conversation history (user + assistant messages only) and an optional conversationId.
@@ -41,10 +42,10 @@ const aiRoutes: FastifyPluginAsync = async (fastify) => {
    */
   fastify.post('/chat', {
     config: {
-      // Conservative per-minute rate limit: AI requests are expensive.
+      // Conservative per-minute rate limit: AI requests.
       rateLimit: { max: 20, timeWindow: '1 minute' },
     },
-    preHandler: [authenticate],
+    preHandler: [authenticate], //* run authen hook 
     schema: {
       body: {
         type: 'object',
