@@ -4,6 +4,7 @@ import { Trash2, ChevronDown, Keyboard, Wifi, WifiOff, RefreshCw, X, ArrowDown, 
 import { OnboardingTour } from "../components/OnboardingTour";
 import { SectionInfoModal } from "../components/SectionInfoModal";
 import { PageUtilityActions } from "../components/layout/PageUtilityActions";
+import { ResolutionJourneyStrip } from "../features/resolutions/components/ResolutionJourneyStrip";
 import {
   PageContainer,
   PageHeader,
@@ -879,6 +880,13 @@ export const HomePage: React.FC = () => {
               </Card>
             </div>
           </ContentGrid>
+
+          {/* Expandable Resolutions Journey Strip — directly underneath the blue Dashboard card */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 w-full -mt-2">
+            <div className="lg:col-span-8 w-full">
+              <ResolutionJourneyStrip />
+            </div>
+          </div>
 
           {/* Transactions Ledger Section */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 w-full">

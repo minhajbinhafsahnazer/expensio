@@ -18,6 +18,7 @@ import { PortfolioPage } from './pages/portfolio';
 import ProfilePage from './pages/profile';
 import AnalyticsPage from './pages/analytics';
 import AiPage from './pages/ai';
+import ResolutionsPage from './pages/resolutions';
 
 // Pages — public & auth
 import WelcomePage from './pages/welcome';
@@ -55,6 +56,8 @@ const App = () => (
           <Route path="/profile"   element={<ProfilePage />} />
           <Route path="/analytics" element={<AnalyticsPage />} />
           <Route path="/ai"        element={<AiPage />} />
+          <Route path="/resolutions" element={<ResolutionsPage />} />
+          <Route path="/goals-resolutions" element={<Navigate to="/resolutions" replace />} />
         </Route>
 
         {/* ── Fallback ───────────────────────────────────────────── */}
