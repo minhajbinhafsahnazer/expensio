@@ -30,3 +30,6 @@ pnpm-debug.log*
 Thumbs.db
 .vscode/settings.json
 .idea/
+
+# ─── QA / Screenshots ─────────────────────────────────────────────────────────
+qa-screenshots/

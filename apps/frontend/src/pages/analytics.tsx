@@ -16,7 +16,7 @@ import { useToast } from "../core/providers/ToastProvider";
 import { useDesktopTheme } from "../core/providers/ThemeContext";
 import { PageUtilityActions } from "../components/layout/PageUtilityActions";
 
-type Timeframe = "today" | "week" | "month" | "custom";
+type Timeframe = "today" | "week" | "month" | "year" | "custom";
 
 function getDatesForTimeframe(tf: Timeframe, customMonthOffset = 0) {
   const now = new Date();
@@ -28,6 +28,10 @@ function getDatesForTimeframe(tf: Timeframe, customMonthOffset = 0) {
   } else if (tf === "week") {
     const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6, 0, 0, 0, 0);
     const end = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
+    return { from: start.toISOString(), to: end.toISOString() };
+  } else if (tf === "year") {
+    const start = new Date(now.getFullYear(), 0, 1, 0, 0, 0, 0);
+    const end = new Date(now.getFullYear(), 11, 31, 23, 59, 59, 999);
     return { from: start.toISOString(), to: end.toISOString() };
   } else if (tf === "month" || tf === "custom") {
     const target = new Date();
@@ -107,9 +111,46 @@ export default function AnalyticsPage() {
   };
 
   const currentAnalytics = analyticsData;
-  const maxDailyAmount = currentAnalytics 
-    ? Math.max(...currentAnalytics.dailyData.map((d) => d.amount), 100) 
-    : 100;
+
+  const { chartBars, maxBarAmount, chartPeakAmount } = useMemo(() => {
+    if (!currentAnalytics) {
+      return { chartBars: [], maxBarAmount: 100, chartPeakAmount: 0 };
+    }
+
+    if (activeTimeframe !== "year") {
+      const bars = currentAnalytics.dailyData;
+      return {
+        chartBars: bars,
+        maxBarAmount: Math.max(...bars.map((d) => d.amount), 100),
+        chartPeakAmount: currentAnalytics.peakDay.amount,
+      };
+    }
+
+    const currentYear = new Date().getFullYear();
+    const monthlyTotals = new Map<string, number>();
+    for (const pt of currentAnalytics.dailyData) {
+      const monthKey = pt.fullDateStr.slice(0, 7); // YYYY-MM
+      monthlyTotals.set(monthKey, (monthlyTotals.get(monthKey) ?? 0) + pt.amount);
+    }
+
+    const bars = Array.from({ length: 12 }, (_, monthIndex) => {
+      const monthKey = `${currentYear}-${String(monthIndex + 1).padStart(2, "0")}`;
+      const labelDate = new Date(currentYear, monthIndex, 1);
+      return {
+        day: monthIndex + 1,
+        fullDateStr: monthKey,
+        dateStr: labelDate.toLocaleString("en-US", { month: "short", year: "numeric" }),
+        amount: monthlyTotals.get(monthKey) ?? 0,
+      };
+    });
+
+    const peak = Math.max(...bars.map((b) => b.amount), 0);
+    return {
+      chartBars: bars,
+      maxBarAmount: Math.max(peak, 100),
+      chartPeakAmount: peak,
+    };
+  }, [currentAnalytics, activeTimeframe]);
 
   return (
     <>
@@ -189,7 +230,7 @@ export default function AnalyticsPage() {
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-6 gap-4">
               <div className="flex gap-2 items-center flex-wrap relative">
                 <div className="bg-slate-50 p-1 rounded-full flex border border-slate-100 shadow-xs">
-                  {(['today', 'week', 'month'] as const).map((tf) => {
+                  {(['today', 'week', 'month', 'year'] as const).map((tf) => {
                     const isSelected = activeTimeframe === tf;
                     return (
                       <button
@@ -301,20 +342,24 @@ export default function AnalyticsPage() {
                   {/* Tooltip / Active Day Header */}
                   <div className="flex items-center justify-between text-xs px-1 font-medium">
                     <span className="text-slate-500">
-                      {activeHoverDay ? activeHoverDay.dateStr : `Trend (${currentAnalytics.daysCount} Days)`}
+                      {activeHoverDay
+                        ? activeHoverDay.dateStr
+                        : activeTimeframe === "year"
+                        ? "Trend (12 Months)"
+                        : `Trend (${currentAnalytics.daysCount} Days)`}
                     </span>
                     <div className="text-3xl font-black text-slate-900 tracking-tight flex items-baseline gap-0.5">
                       <span className="text-base font-semibold text-slate-400">{userCurrencySymbol}</span>
-                      <span>{formatCompactAmount(activeHoverDay ? activeHoverDay.amount : currentAnalytics.peakDay.amount)}</span>
+                      <span>{formatCompactAmount(activeHoverDay ? activeHoverDay.amount : chartPeakAmount)}</span>
                       {!activeHoverDay && <span className="text-[10px] text-slate-400 font-normal ml-1">(Peak)</span>}
                     </div>
                   </div>
 
                   {/* Strip Bars Container */}
                   <div className="w-full h-32 flex items-end justify-between gap-[3px] sm:gap-1.5 pt-2">
-                    {currentAnalytics.dailyData.map((pt, i) => {
+                    {chartBars.map((pt, i) => {
                       const isEmpty = pt.amount === 0;
-                      const heightPct = isEmpty ? 5 : Math.max(10, Math.min(100, (pt.amount / maxDailyAmount) * 100));
+                      const heightPct = isEmpty ? 5 : Math.max(10, Math.min(100, (pt.amount / maxBarAmount) * 100));
                       const isHovered = activeHoverDay?.fullDateStr === pt.fullDateStr;
 
                       return (
@@ -328,7 +373,7 @@ export default function AnalyticsPage() {
                           <motion.div
                             initial={{ height: 0 }}
                             animate={{ height: `${heightPct}%` }}
-                            transition={{ duration: 0.8, ease: "easeOut", delay: i * 0.02 }}
+                            transition={{ duration: 0.8, ease: "easeOut", delay: Math.min(i * 0.02, 0.4) }}
                             className={cn(
                               "w-full rounded-t-sm transition-colors duration-200",
                               isEmpty 

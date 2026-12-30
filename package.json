@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "build": "turbo run build",
-    "dev": "pnpm dev:frontend",
+    "dev": "pnpm --filter wazn-frontend dev",
     "dev:all": "turbo run dev",
     "dev:frontend": "turbo run dev --filter wazn-frontend",
     "dev:backend": "turbo run dev --filter wazn-backend",
